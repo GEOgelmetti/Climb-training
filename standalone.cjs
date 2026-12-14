@@ -1,0 +1,6 @@
+const fs=require('node:fs')
+const read=file=>fs.readFileSync(file,'utf8')
+const style=read('style.css').replace('ridge.svg','data:image/svg+xml;base64,'+fs.readFileSync('ridge.svg').toString('base64'))
+const code=read('engine.mjs').replaceAll('export ','')+'\n'+read('app.mjs').replace(/^import .*$/m,'').replace(/^if\('serviceWorker'.*$/m,'')
+const html=read('index.html').replace(/<link.*<\/head>/,()=>'<style>'+style+'</style></head>').replace(/<script.*<\/script>/,()=>'<script type="module">'+code+'</script>')
+fs.writeFileSync('Crux.html',html)

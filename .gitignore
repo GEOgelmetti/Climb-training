@@ -1,0 +1,6 @@
+crux*.png
+preview.png
+Crux.html
+*.epub
+node_modules/
+.env*
