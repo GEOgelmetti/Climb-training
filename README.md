@@ -1,5 +1,9 @@
 # Crux · Climb training
 
+[**Open the climbing app**](https://geogelmetti.github.io/Climb-training/)
+
+Use this link on your phone or computer. You can start training without installing any developer tools.
+
 An installable, offline-capable climbing planner for adult recreational climbers. Open the hosted app in Safari on iPhone or Chrome on Android and choose **Add to Home Screen**. Install before creating a plan because browser and standalone storage can differ.
 
 ## Getting started
@@ -42,8 +46,10 @@ These are conservative programming choices, without validated grade predictions 
 
 The app never sends scores, notes or schedules to a server. Data is in localStorage, accessible to the same browser profile and scripts on the same origin. Use separate device profiles for separate people. Storage is unencrypted, without sync or automatic backups. Clearing site data or using the erase control removes the plan. The web host receives ordinary file requests.
 
-## Run and test
+## Local development and tests
 
-Serve this directory over HTTPS or run `python -m http.server 8765 --bind 127.0.0.1` and open http://127.0.0.1:8765/. No runtime dependencies. GitHub Pages can serve the main branch root. Change the cache version in sw.js with each release.
+For local development, run `python -m http.server 8765 --bind 127.0.0.1` from this directory. Keep the terminal open and visit `http://127.0.0.1:8765/` on that same computer. On another device, use the [live app](https://geogelmetti.github.io/Climb-training/). Local and hosted versions store plans separately.
+
+GitHub Pages serves the main branch root. Change the cache version in sw.js with each app release.
 
 Run `node --test engine.test.mjs` for scheduling checks. The optional `node smoke.cjs` browser test requires Playwright and Edge. Run `node standalone.cjs` to create a desktop-only single-file preview. Its storage is separate from the hosted app.
