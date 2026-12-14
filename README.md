@@ -4,15 +4,39 @@ An installable, offline-capable climbing planner for adult recreational climbers
 
 ## Getting started
 
-Choose **Create my plan**, select facilities and a comfortable grade, then edit the four suggested benchmarks and enter results. Pick 1–12 calendar months, 1–5 training days and up to 3 optional sessions per week, with seven days total. Preview before replacing a schedule. Completed sessions stay in the logbook.
+Choose **Create my plan** and select your goal, experience, grade, wall access and equipment. For a hangboard assessment select **Hangboard / fingerboard** and confirm readiness if applicable. Choose **Save test for later** between tests and **Continue test** to resume. Use recent results or test when fresh. Pick 1–12 calendar months, 1–5 training days and up to 3 optional sessions per week, with seven days total. Preview before replacing a schedule. Completed sessions stay in the logbook.
 
 Choose a date to add an optional workout. Open a session and use **Edit or move** to change its date, exercises, duration or suggested recovery. Desktop users can also drag a session. Warnings indicate short gaps, including when adding extra sessions. Rest counts full intervening calendar days before another training effort. Gentle recovery activities are excluded.
 
 ## Method and limitations
 
-The planner uses an original heuristic. The largest weighted gap from six on a 0–5 scale determines the focus. For footwork, tension, reading and endurance respectively, boulder weights are 1, 1.35, 1.15 and 0.8. Rope weights are 1, 0.9, 1.1 and 1.4. Edited tasks retain their original category. Home-only tests are proxies. The weekly volume builds across three weeks with a lighter fourth. Recovery and durations are estimates. Stop for pain and get qualified coaching for unfamiliar activities. This is a self-assessment tool without clinical or performance validation.
+### Hangboard assessment
 
-Design references include Dave MacLeod’s *9 Out of 10 Climbers Make the Same Mistakes* on identifying weaknesses and refining movement, Martin Mobråten and Stian Christophersen’s *The Climbing Bible: Practical Exercises* on isolating skills and varying practice, the [LatticePlan overview](https://latticetraining.com/latticeplan) on goal and facility intake, and [British Mountaineering Council training guidance](https://services.thebmc.co.uk/climb-skills-how-to-start-training) on spacing efforts. No affiliation or proprietary training model.
+The app is intended for adults. Specific hangboard work requires a familiar, pain-free adult who selected Regular or Experienced. Use the same two-handed grip, edge, support and warm-up when comparing results. This is a submaximal field check. Avoid maximal attempts and stop with a margin. If injured, pause and consult a qualified professional.
+
+1. Record a controlled hold up to 10 seconds, with estimated seconds remaining. Total measured load equals body mass plus added weight or minus assistance. The app displays it relative to body mass. Feet-supported results retain the setup without inventing a force. A prior weighted result never causes automatic added weight.
+2. On another rested day record up to six clean 7-second hangs separated by 3 seconds, with more foot assistance. Record support and foot position. Stop with one repetition left. Differences in assistance can change the count, so compare only matched setups.
+3. Check transfer to the wall with tension and endurance tasks specific to the discipline. Climbers without hangboard access or readiness get four movement and climbing checks if a surface is available. Home-only plans skip wall testing.
+4. Use **Plan → Edit test** to repeat the checks. Starting a replacement plan keeps completed sessions and archives prior hangboard baselines by plan start date.
+
+### Decisions and progression
+
+These are conservative programming choices, without validated grade predictions or laboratory force estimates.
+
+- Less than seven controlled seconds or less than two seconds spare pauses hangboard programming. Shorter-than-target holds or fewer than three clean repeats favour short controlled holds. Three to four repeats prioritise repeat capacity. Higher counts allow the goal and wall results to guide emphasis. No external load is added automatically.
+- The planner uses recorded edge, grip, support, duration and repeat count. Sets and moves vary with experience, test performance and week. The second week switches emphasis when appropriate. For climbers with both boards and a wall, the third week emphasises transfer. Light weeks omit dedicated hangs. Reassess when fresh and use the same test conditions.
+- Board work uses a selected board and angle, feet on, with fixed benchmarks and fresh sequences. Bouldering favours short problems and long rests. Rope goals favour linked moves, planned rests and actual rope climbing when available. Skills are integrated into laps, strength work or circuits. Optional sessions exclude dedicated hangs.
+- Wall checks weight the gap from six for footwork, tension, reading and endurance by 1, 1.35, 1.15 and 0.8 for bouldering or 1, 0.9, 1.1 and 1.4 for ropes. These scores select movement cues, not a population ranking.
+
+### Reading behind the design
+
+- Dave MacLeod, *9 Out of 10 Climbers Make the Same Mistakes*, sections on fingerboarding, system boards, endurance activities and recovery. This informed keeping finger work complementary to climbing, changing styles and rotating between familiar and unfamiliar movements.
+- Martin Mobråten and Stian Christophersen, *The Climbing Bible: Practical Exercises*, “Strong Feet” and the deadhang, unloading and repeater sections (pp. 34 and 121–125). These informed toe tension drills, recording assistance and maintaining a time reserve. The app uses shorter, non-failure versions.
+- [Finger test validity in 307 climbers](https://pubmed.ncbi.nlm.nih.gov/39754511/) motivated separating strength and intermittent capacity. A sustained hang alone can reflect strength strongly.
+- [Devise et al., 2022](https://doi.org/10.3389/fspor.2022.862782) compared different force-controlled training intensities in experienced climbers. The results support separating the aims of short and intermittent work. Percent body weight in this app is distinct from percent maximal finger force.
+- [Systematic review and meta-analysis](https://pubmed.ncbi.nlm.nih.gov/36636194/) and [10-week hangboard study](https://pubmed.ncbi.nlm.nih.gov/35571743/) informed the combination of climbing, interval work and resistance exercises. Test improvements may not transfer directly to harder climbs.
+- [Five-week randomized climbing study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11230541/) included a Kilter Board progression using repeated problems and new challenges. Its design informed the board rotation. The exact calendar here has not been evaluated in a trial.
+- [LatticePlan overview](https://latticetraining.com/latticeplan) and [British Mountaineering Council guidance](https://services.thebmc.co.uk/climb-skills-how-to-start-training) informed onboarding and recovery reminders. No affiliation.
 
 ## Privacy
 
