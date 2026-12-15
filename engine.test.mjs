@@ -96,3 +96,20 @@ test('every three days with a reduction, optional grade steps and range limits',
  assert.throws(()=>repeatSeries(sampleSet,'2027-03-28',0,10,[0]))
  assert.throws(()=>repeatSeries(sampleSet,'2027-03-22',7,0,[]))
 })
+
+test('50% targets only selected sets, reps or load',()=>{
+ const exercise={sets:4,reps:8,unit:'Weight',value:20,recovery:90,repRest:3}
+ const original={day:'2027-01-01',sections:['Prep','Work','Cool'].map(name=>({name,exercises:[{...exercise}]}))}
+ for(const [metric,expected] of [['sets',6],['reps',12],['intensity',30]]){
+  const [next]=repeatSeries(original,'2027-01-08',7,50,[1],5,metric)
+  assert.deepEqual(next.sections[0],original.sections[0])
+  assert.deepEqual(next.sections[2],original.sections[2])
+  assert.deepEqual(next.sections[1].exercises[0],{...exercise,[metric==='intensity'?'value':metric]:expected})
+ }
+})
+test('volume rounds from baseline, preserves rest, and never drops below one',()=>{
+ const s={day:'2027-01-01',sections:[{exercises:[{unit:'',sets:2,reps:3,repRest:10}]}]}
+ const counts=change=>repeatSeries(s,'2027-01-04',1,change,[0],5,'reps').map(t=>t.sections[0].exercises[0].reps)
+ assert.deepEqual(counts(50),[5,7,10])
+ assert.deepEqual(counts(-50),[2,1,1])
+})

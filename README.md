@@ -8,17 +8,19 @@ An installable, offline-capable climbing planner for adult recreational climbers
 
 ## Custom plans
 
-1. Select **+ Custom plan**, enter a name, start date and length in days, then divide the time between named blocks. Select a block above the calendar to jump to its dates.
-2. Select a calendar date and choose **New session** or **New test**. A day can hold several entries. Rename, remove or reorder the default Warm-up, Main and Cool-down sections. Each exercise has a description, a target in kg, seconds or French grade, and recovery in seconds.
+1. Select **+ New plan → Custom**, enter a name, start date and length in days, then divide the time between named blocks. Select a block above the calendar to jump to its dates.
+2. Select a calendar date and choose **New session** or **New test**. A day can hold several entries. Rename, remove or reorder the default Warm-up, Main and Cool-down sections. Each exercise has a description, sets, reps per set, and separate rest periods between reps and sets. Choose weight, seconds per rep, French grade or reps only.
 3. **Save & schedule** saves independent copies of the exercises, sections and session or test to your Library. You can also save to the Library alone. Tests and sessions share exercises and sections. Use **My plans** to switch schedules or **Reuse plan** to copy a plan to new dates without carrying over the results.
-4. Open an entry and select **Copy**, then choose a date and **Paste**. For a series choose **Repeat**, the interval, last date and sections to change. Check the preview and recovery warnings before adding the dates. Each copy can be changed independently.
-5. **Start session** walks through each exercise. Record actual performance, percent success and comments. Save and pause or finish to view the logbook. The displayed session percentage is the arithmetic mean of the recorded percentages.
+4. Open an entry and select **Copy**, then choose a date and **Paste**. For a series choose **Repeat**, the interval, last date, percentage and sections to change. Select **Volume** to adjust either sets or reps per set, or **Intensity** to adjust weight, time per rep or French grade. Check the preview and recovery warnings before adding the dates. Each copy can be changed independently.
+5. **Start session** walks through each exercise. Record sets and reps completed, actual performance, percent success and comments. Save and pause or finish to view the logbook. The displayed session percentage is the arithmetic mean of the recorded percentages.
+
+Volume rounds to whole sets or reps with a minimum of one. For example, increasing four sets of eight reps at 20 kg by 50% gives six sets of eight, four sets of twelve, or four sets of eight at 30 kg, depending on your selection. Each repeat is calculated from the original values before rounding.
 
 Weight and time use the initial value multiplied by (1 + percentage / 100) raised to the repeat number, rounded to two decimals. A negative percentage reduces intensity. French grades are ordinal. The adjustable default moves one grade step per five accumulated percentage points, so two +3% repeats take 6a to 6a+. This is a planning convention. Review targets yourself before training. Recovery is unchanged.
 
 ## Assessment-based plans
 
-Choose **Create my plan** and select your goal, experience, grade, wall access and equipment. For a hangboard assessment select **Hangboard / fingerboard** and confirm readiness if applicable. Choose **Save test for later** between tests and **Continue test** to resume. Use recent results or test when fresh. Pick 1–12 calendar months, 1–5 training days and up to 3 optional sessions per week, with seven days total. Preview before replacing a schedule. Completed sessions stay in the logbook.
+Choose **+ New plan → Automatic** and select your goal, experience, grade, wall access and equipment. For a hangboard assessment select **Hangboard / fingerboard** and confirm readiness if applicable. Choose **Save test for later** between tests and **Continue test** to resume. Use recent results or test when fresh. Pick 1–12 calendar months, 1–5 training days and up to 3 optional sessions per week, with seven days total. Preview before replacing a schedule. Completed sessions stay in the logbook.
 
 Choose a date to add an optional workout. Open a session and use **Edit or move** to change its date, exercises, duration or suggested recovery. Desktop users can also drag a session. Warnings indicate short gaps, including when adding extra sessions. Rest counts full intervening calendar days before another training effort. Gentle recovery activities are excluded.
 

@@ -187,7 +187,8 @@ export function periods(p){
 export function phaseAt(p,day){
  return p.phases&&periods(p).find(b=>day>=b.start&&day<=b.finish)
 }
-export function repeatSeries(source,until,interval,change,selected,step=5){
+export function repeatSeries(source,until,interval,change,selected,step=5,metric='intensity'){
+ if(!['sets','reps','intensity'].includes(metric))throw Error('Choose a progression target.')
  if(!Number.isInteger(interval)||interval<1||!Number.isFinite(change)||change<=-100||step<=0||!Number.isFinite(step))throw Error('Check interval, percentage and grade step.')
  const count=Math.floor(gap(source.day,until)/interval)
  if(!Number.isFinite(count)||count<1||count>366)throw Error('Choose an end date that produces 1–366 repeats.')
@@ -197,7 +198,12 @@ export function repeatSeries(source,until,interval,change,selected,step=5){
   copy.sections.forEach((section,j)=>{
    if(!selected.includes(j))return
    for(const e of section.exercises){
-    if(e.unit==='French grade'){
+    if(metric!=='intensity'){
+     // Keep the other dimension fixed and round only after compounding.
+     const value=Math.max(1,Math.round((e[metric]??1)*(1+change/100)**n))
+     if(!Number.isFinite(value)||value>9999)throw Error('Volume exceeds 9,999. Reduce the change or duration.')
+     e[metric]=value
+    }else if(e.unit==='French grade'){
      const shift=Math.trunc(n*change/step)
      e.value=grades[Math.max(0,Math.min(grades.length-1,grades.indexOf(e.value)+shift))]
     }else if(e.unit){

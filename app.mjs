@@ -24,12 +24,12 @@ function render(){
  items.sort((a,b)=>a.day.localeCompare(b.day))
  $('nav').innerHTML=['Calendar','Plan','Library','Logbook'].map(k=>btn(k,icon(k)+k,page===k?'active':'')).join('')
  const next=items.find(s=>s.results&&!s.done)||items.find(s=>!s.done&&s.day>=today),done=items.filter(s=>s.done),core=items.filter(s=>!s.optional),count=core.filter(s=>s.done).length
- const plan=custom()?landing(p):`<section class="banner"><small>${sample?'Sample plan':'My plan'} &nbsp; / &nbsp; ${p.months} month${p.months===1?'':'s'}</small><h1>${p.goal}</h1><div>${areas[focus(p)]} focus &nbsp;·&nbsp; ${p.days} days/week</div>${btn('setup', (sample?'Create my plan':'Edit my plan')+icon('arrow'),'white')}</section>`
+ const plan=custom()?landing(p):`<section class="banner"><small>${sample?'Sample plan':'My plan'} &nbsp; / &nbsp; ${p.months} month${p.months===1?'':'s'}</small><h1>${p.goal}</h1><div>${areas[focus(p)]} focus &nbsp;·&nbsp; ${p.days} days/week</div>${btn(sample?'mod:newPlan':'setup', (sample?'Create new plan':'Edit my plan')+icon('arrow'),'white')}</section>`
  const summary=`<section class="next"><div class="row"><small>Up next</small><span>${next?next.day===today?'Today':fmt(next.day,{weekday:'short',month:'short',day:'numeric'}):''}</span></div>${next?`<h2><i class="${next.type}">${icon(next.type)}</i>${esc(next.name)}</h2><div class="meta">${icon('clock')} ${next.minutes} min &nbsp; · &nbsp; ${warning(next)+rest(next)} after</div>${btn('open:'+next.id,'View session '+icon('arrow'),'link')}`:'<h2>No upcoming sessions</h2>'+btn('add','Add a session','link')}</section>`
  $('main').innerHTML=page==='Library'?libraryPage():page==='Calendar'?'<div class="hero">'+plan+summary+'</div>'+(custom()?phaseBar():'')+calendar():page==='Plan'&&custom()?'<div class="hero">'+plan+summary+'</div>'+phaseBar()+'<section class="panel"><h2>'+count+' of '+core.length+' completed</h2><p>Select a block to open its dates. Tap a day to schedule one or more sessions or tests.</p>'+named('plans','My plans')+'</section>':page==='Plan'?`<div class="hero">${plan}<section class="next"><small>Plan progress</small><h2>${count} of ${core.length} sessions</h2><progress value="${count}" max="${core.length}"></progress><p>${fmt(p.start)} – ${fmt(add(end(p),-1))} · ${p.extras} optional/week</p></section></div>
  <section class="panel"><div class="row"><h2>Assessment</h2>${btn('retest','Edit test','outline')}</div><p>${p.level} · ${esc(p.grade)} · ${gear(p).join(', ')}</p>${report(p)}${p.tests.map(t=>'<article><b>'+esc(t.name)+' · '+t.score+'/5</b><p>'+esc(t.text)+'</p></article>').join('')}<p>${rationale(p)}</p>${(data.history||[]).map(t=>'<article><small>Previous plan · '+fmt(t.date,{dateStyle:'medium'})+'</small><p>'+esc(fingerprint(t.h))+'</p><p>'+esc(t.h.repeatSetup)+'</p></article>').join('')}</section>`:
  `<section class="panel"><small>${sample?'Sample plan':'Training history'}</small><h1>Logbook</h1><p>${done.length} completed · ${done.reduce((n,s)=>n+s.minutes,0)} planned minutes</p>${done.slice().reverse().map(s=>'<article>'+fmt(s.day,{dateStyle:'medium'})+session(s)+'<p>'+esc(s.notes)+'</p></article>').join('')||'Mark a session complete to see your notes here.'}</section>`
- $('main').insertAdjacentHTML('afterbegin','<div class="planline">'+named('plans','My plans ▾','link')+'<span>'+esc(sample?'Sample plan':labelPlan(p))+'</span>'+named('newPlan','＋ Custom plan','link')+'</div>')
+ $('main').insertAdjacentHTML('afterbegin','<div class="planline">'+named('plans','My plans ▾','link')+'<span>'+esc(sample?'Sample plan':labelPlan(p))+'</span>'+named('newPlan','＋ New plan','link')+'</div>')
  if(localStorage.getItem(draftKey))$('main').insertAdjacentHTML('afterbegin','<div class="row pending"><b>Assessment saved</b>'+btn('resume','Continue test','outline')+btn('discard','Discard','link')+'</div>')
  $('main').insertAdjacentHTML('beforeend','<footer>Saved only in this browser · '+btn('privacy','Privacy & installation','link')+'</footer>')
 }
@@ -138,7 +138,7 @@ function review(s){
  <p>Rest longer if needed. Stop for pain or loss of control.</p>
  <label>Session notes<textarea name="notes">${esc(s.notes)}</textarea></label>
  <label class="check"><input name="done" type="checkbox" ${s.done?'checked':''}>Completed</label>
- ${s.sections||s.results?'<div class="tools">'+(!s.results?named('modify','Edit'):'')+named('move','Move')+'</div>':btn('edit','Edit or move','outline')} ${btn('delete','Delete','danger')}`,'Save session'))
+ ${s.sections||s.results?'<div class="tools">'+(!s.results?named('modify','Edit'):'')+named('move','Move')+'</div>':btn('edit','Edit or move','outline')+named('modify','Set up sets & reps')} ${btn('delete','Delete','danger')}`,'Save session'))
 }
 function conflictText(s){
  const names=conflicts(data.items,s).map(t=>esc(t.name)+' ('+fmt(t.day)+')')
@@ -165,8 +165,9 @@ modal.oninput=()=>{
 modal.onchange=e=>{
  if($('#modBuild')&&e.target.name.startsWith('unit')){
  const k=e.target.name.slice(4),unit=e.target.value
- $('#target'+k).innerHTML=intensity({unit,value:unit==='French grade'?'6a':''},k)
+ $('#target'+k).innerHTML=intensity({unit:unit==='Reps only'?'':unit,value:unit==='French grade'?'6a':''},k)
  }
+ if($('#modRepeat'))previewRepeat()
  if(e.target.name==='board')$('#angle').hidden=e.target.value==='None'
  if(e.target.name==='hang')$('#readiness').hidden=!e.target.checked
  if(e.target.name==='support')updateLoad()
@@ -278,10 +279,12 @@ const named=(action,title,css='outline',extra='')=>btn('mod:'+action,title,css,e
 const lineDate=d=>fmt(d,{day:'numeric',month:'short',year:'numeric'})
 const dataOf=f=>Object.fromEntries(new FormData(f))
 const numberField=(key,name,value,min=0,max=9999,step=1)=>field(key,name,value,'number','min="'+min+'" max="'+max+'" step="'+step+'"')
-const labelValue=e=>e.unit?e.value+({'Weight':' kg','Time':' s','French grade':''}[e.unit]):'As described'
+const loadLabel=e=>e.unit?e.value+({'Weight':' kg','Time':' s','French grade':''}[e.unit]):''
+const labelValue=e=>[e.sets!=null||e.reps!=null?(e.sets??1)+' × '+(e.reps??1)+((e.reps??1)===1?' rep':' reps'):'',loadLabel(e)].filter(Boolean).join(' · ')||'As described'
+const recoveryLabel=e=>e.sets==null?e.recovery+' s rest':(e.repRest?e.repRest+' s between reps · ':'')+e.recovery+' s '+(e.sets>1?'between sets':'after exercise')
 const flat=s=>s.sections.flatMap(b=>b.exercises.map(e=>({...e,section:b.name})))
 const sumResults=s=>s.results?.length?Math.round(s.results.reduce((n,r)=>n+Number(r?.percent||0),0)/s.results.length)+'%':''
-const unitChoices=['Weight','Time','French grade']
+const unitChoices=['Weight','Time','French grade','Reps only']
 let composer,selectedDay,libraryTab='sessions',planDraft,sourceSession,runStep=0,clipboard,repeatDraft
 function stash(kind,item){
  const list=library()[kind],key=JSON.stringify(item)
@@ -316,7 +319,7 @@ function phaseBar(){
  return '<div class="phases">'+periods(data.p).map(b=>named('phase:'+b.i,'<small>Block '+(b.i+1)+'</small><strong>'+esc(b.name)+'</strong><span>'+fmt(b.start)+' – '+fmt(b.finish)+'</span>',phaseAt(data.p,cursor)?.i===b.i?'current':'outline')).join('')+'</div>'
 }
 function planMenu(){
- show('My plans',named('newPlan','＋ Custom plan','primary')+btn('setup','Generate a plan','outline')+'<p>Switch plans without losing workouts or your exercise library.</p>'+[data,...data.archive||[]].map(({p,sample,items},i)=>'<article><b>'+esc(labelPlan(p))+(sample?' · Sample':'')+'</b><p>'+lineDate(p.start)+' · '+items.length+' sessions</p>'+(i?named('switch:'+(i-1),'Open plan'):'Active plan')+'</article>').join(''))
+ show('My plans',named('newPlan','＋ New plan','primary')+'<p>Switch plans without losing workouts or your exercise library.</p>'+[data,...data.archive||[]].map(({p,sample,items},i)=>'<article><b>'+esc(labelPlan(p))+(sample?' · Sample':'')+'</b><p>'+lineDate(p.start)+' · '+items.length+' sessions</p>'+(i?named('switch:'+(i-1),'Open plan'):'Active plan')+'</article>').join(''))
 }
 function planEditor(){
  const p=planDraft
@@ -365,13 +368,18 @@ function startBuild(t,existing=false){
  composer.day=selectedDay||cursor
  if(existing)composer.original=t
 }
-const exerciseBlank=()=>({name:'',description:'',unit:'Weight',value:'',recovery:90})
+const exerciseBlank=()=>({name:'',description:'',sets:1,reps:1,repRest:0,unit:'Weight',value:'',recovery:90})
 function intensity(e,i){
- return e.unit==='French grade'?select('value'+i,'Target grade',grades,e.value||'6a'):e.unit?numberField('value'+i,e.unit==='Time'?'Seconds':'Weight (kg)',e.value,0,1000000,0.01):''
+ return e.unit==='French grade'?select('value'+i,'Target grade',grades,e.value||'6a'):e.unit?numberField('value'+i,e.unit==='Time'?'Seconds per rep':'Weight (kg)',e.value,0,1000000,0.01):''
 }
 function exerciseEditor(e,i,j){
  const k=i+'_'+j
- return '<div class="drill"><div class="row"><small>Exercise '+(j+1)+'</small>'+arrows('ex',i,j)+'</div>'+field('exercise'+k,'Exercise name',e.name,'text','maxlength="100"')+'<label>Description<textarea name="desc'+k+'" placeholder="Sets, reps, movement cues…">'+esc(e.description)+'</textarea></label><div class="pair">'+select('unit'+k,'Intensity',e.unit?unitChoices:['Instructions',...unitChoices],e.unit||'Instructions')+'<div id="target'+k+'">'+intensity(e,k)+'</div></div>'+numberField('rest'+k,'Recovery after · seconds',e.recovery,0,86400)+'</div>'
+ return '<div class="drill"><div class="row"><small>Exercise '+(j+1)+'</small>'+arrows('ex',i,j)+'</div>'+
+ field('exercise'+k,'Exercise name',e.name,'text','maxlength="100"')+
+ '<label>Description<textarea name="desc'+k+'" placeholder="Movement cues, equipment or variations…">'+esc(e.description)+'</textarea></label>'+
+ '<div class="pair">'+numberField('sets'+k,'Sets',e.sets??1,1)+numberField('reps'+k,'Reps per set',e.reps??1,1)+'</div>'+
+ '<div class="pair">'+select('unit'+k,'Intensity',unitChoices,e.unit||'Reps only')+'<div id="target'+k+'">'+intensity(e,k)+'</div></div>'+
+ '<div class="pair">'+numberField('repRest'+k,'Rest per rep (s)',e.repRest??0,0,86400)+numberField('rest'+k,'Rest per set (s)',e.recovery,0,86400)+'</div></div>'
 }
 function arrows(kind,i,j){
  const key=kind+':'+i+(j==null?'':':'+j)
@@ -396,7 +404,7 @@ function collectBuild(){
   b.name=v['part'+i]
   b.exercises=b.exercises.map((e,j)=>{
    const k=i+'_'+j
-   return {name:v['exercise'+k],description:v['desc'+k],unit:v['unit'+k]==='Instructions'?'':v['unit'+k],value:v['value'+k]??'',recovery:v['rest'+k]}
+   return {name:v['exercise'+k],description:v['desc'+k],sets:v['sets'+k],reps:v['reps'+k],repRest:v['repRest'+k],unit:v['unit'+k]==='Reps only'?'':v['unit'+k],value:v['value'+k]??'',recovery:v['rest'+k]}
   })
  })
 }
@@ -409,7 +417,7 @@ function saveBuild(only=false){
  s.minutes=+s.minutes;s.rest=+s.rest
  for(const e of s.sections.flatMap(b=>b.exercises)){
   if(e.unit&&e.unit!=='French grade')e.value=+e.value
-  e.recovery=+e.recovery
+  e.sets=+e.sets;e.reps=+e.reps;e.repRest=+e.repRest;e.recovery=+e.recovery
  }
  remember(s)
  if(only){modal.close();save();toast('Saved in your library.');return}
@@ -423,7 +431,7 @@ function moduleDetails(s){
  let idx=0
  return parts.map(b=>'<article><small>'+esc(b.name)+'</small>'+b.exercises.map(e=>{
  const result=s.results?.[idx++]
- return '<h3>'+esc(e.name)+'</h3><p class="preserve">'+esc(e.description)+'</p><b>'+esc(labelValue(e))+' · '+e.recovery+' s rest</b>'+(result?'<p class="result">Achieved '+result.percent+'% · '+esc(result.actual)+' '+esc(result.comment)+'</p>':'')
+ return '<h3>'+esc(e.name)+'</h3><p class="preserve">'+esc(e.description)+'</p><b>'+esc(labelValue(e))+' · '+esc(recoveryLabel(e))+'</b>'+(result?'<p class="result">Achieved '+result.percent+'% · '+(result.sets!=null?esc(result.sets)+' × '+esc(result.reps)+' reps · ':'')+esc(result.actual)+' '+esc(result.comment)+'</p>':'')
  }).join('')+'</article>').join('')
 }
 function repeatUI(){
@@ -433,11 +441,12 @@ function repeatUI(){
  select('mode','Repeat pattern',['Weekly on '+fmt(s.day,{weekday:'long'}),'Every N days','Weekly this month'],'')+
  '<div id="spacing" hidden>'+numberField('interval','Every how many days?',3,1,1095)+'</div>'+
  field('until','Through',until,'date','min="'+add(s.day,1)+'" '+(custom()?'max="'+finish()+'"':''))+
- numberField('percent','Intensity change per repeat (%)',0,-99,100,0.1)+
- '<p>Use a negative number to reduce intensity. Weight and seconds compound. Select the sections to change.</p>'+
+ '<h3>Progression</h3><div class="pair">'+select('progression','Change',['Intensity','Volume'],'Intensity')+numberField('percent','Per repeat (%)',0,-99,100,0.1)+'</div>'+
+ '<div id="volumeChoice" hidden>'+select('dimension','Change volume through',['Reps per set','Sets'],'Reps per set')+'</div>'+
+ '<p id="progressHelp"></p><b>Apply to sections</b>'+
  s.sections.map((b,i)=>'<label class="check"><input type="checkbox" name="part" value="'+i+'" '+(b.name.toLowerCase()==='main'?'checked':'')+'>'+esc(b.name)+'</label>').join('')+
- (flat(s).some(e=>e.unit==='French grade')?numberField('step','Cumulative % per French grade step',5,0.1,100,0.1)+'<p>Grades are ordered steps. At 3% per repeat and a 5% step, 6a becomes 6a, 6a+, then 6a+. This is an adjustable approximation.</p>':'')+
- '<div id="repeatPreview"></div>','Add repeats'))
+ '<div id="gradeRules">'+(flat(s).some(e=>e.unit==='French grade')?numberField('step','Cumulative % per French grade step',5,0.1,100,0.1)+'<p>Grades are ordered steps. At 3% per repeat and a 5% step, 6a becomes 6a, 6a+, then 6a+. This is an adjustable approximation.</p>':'')+
+ '</div><div id="repeatPreview"></div>','Add repeats'))
  $('#modRepeat').mode.onchange=e=>{
   $('#spacing').hidden=e.target.selectedIndex!==1
   $('#modRepeat').until.value=e.target.selectedIndex===2&&(!custom()||lastMonth<until)?lastMonth:until
@@ -448,20 +457,30 @@ function repeatUI(){
 function previewRepeat(){
  const f=$('#modRepeat'),s=sourceSession,v=dataOf(f),selected=new FormData(f).getAll('part').map(Number)
  repeatDraft=null
+ const volume=v.progression==='Volume'
+ const metric=volume?(v.dimension==='Sets'?'sets':'reps'):'intensity'
+ $('#volumeChoice').hidden=!volume
+ $('#gradeRules').hidden=volume
+ if(f.step)f.step.disabled=volume
+ $('#progressHelp').textContent=(volume?'Change '+(metric==='sets'?'sets':'reps per set')+' only. Counts round to whole numbers, minimum one.':'Change weight, time per rep or French grade. Reps-only exercises stay the same.')+' Negative values reduce the target.'
  try{
   if(+v.percent&&!selected.length)throw Error('Select at least one section to change.')
-  const copies=repeatSeries(s,v.until,f.mode.selectedIndex===1?+v.interval:7,+v.percent,selected,+(v.step||5)).map(t=>occurrence(t,t.day))
+  const targets=selected.flatMap(j=>s.sections[j].exercises)
+  if(+v.percent&&volume&&targets.some(e=>e[metric]==null))throw Error('Set the original sets and reps in the session editor before changing volume.')
+  if(+v.percent&&!volume&&!targets.some(e=>e.unit))throw Error('No intensity targets here. Choose Volume or edit the exercises first.')
+  const copies=repeatSeries(s,v.until,f.mode.selectedIndex===1?+v.interval:7,+v.percent,selected,+(v.step||5),metric).map(t=>occurrence(t,t.day))
   const all=[...data.items,...copies]
   const warns=copies.filter(t=>conflicts(all,t).length).length
-  $('#repeatPreview').innerHTML='<h3>'+copies.length+' repeats</h3>'+(warns?'<p class="danger">'+warns+' dates have short recovery gaps. Review before saving.</p>':'')+'<div class="scroll">'+copies.map(t=>'<article><b>'+lineDate(t.day)+'</b><p>'+flat(t).map(e=>esc(e.name)+' · '+esc(labelValue(e))).join('<br>')+'</p></article>').join('')+'</div>'
+  $('#repeatPreview').innerHTML='<h3>'+copies.length+' repeats</h3>'+(warns?'<p class="danger">'+warns+' dates have short recovery gaps. Review before saving.</p>':'')+'<div class="scroll">'+copies.map(t=>'<article><b>'+lineDate(t.day)+'</b><p>'+flat(t).map(e=>esc(e.section)+' / '+esc(e.name)+' · '+esc(labelValue(e))).join('<br>')+'</p></article>').join('')+'</div>'
   repeatDraft=copies
  }catch(err){$('#repeatPreview').textContent=err.message}
 }
 function runSession(){
  const s=editing,all=flat(baseSession(s)),e=all[runStep],r=s.results?.[runStep]||{}
  show(esc(s.name),form('modRun',
- '<small>'+esc(e.section)+' · '+(runStep+1)+' of '+all.length+'</small><progress max="'+all.length+'" value="'+(runStep+1)+'"></progress><h2>'+esc(e.name)+'</h2><p class="preserve">'+esc(e.description)+'</p><div class="target"><span>Target <b>'+esc(labelValue(e))+'</b></span><span>Recover <b>'+e.recovery+' s</b></span></div>'+
- '<label>What did you actually do?<input name="actual" value="'+esc(r.actual)+'" placeholder="Grade, load, time, sets or reps"></label>'+
+ '<small>'+esc(e.section)+' · '+(runStep+1)+' of '+all.length+'</small><progress max="'+all.length+'" value="'+(runStep+1)+'"></progress><h2>'+esc(e.name)+'</h2><p class="preserve">'+esc(e.description)+'</p><div class="target"><span>Target <b>'+esc(labelValue(e))+'</b></span><span>Recovery <b>'+esc(recoveryLabel(e))+'</b></span></div>'+
+ (e.sets!=null?'<div class="pair">'+numberField('actualSets','Sets done',r.sets??e.sets)+numberField('actualReps','Reps per set',r.reps??e.reps)+'</div>':'')+
+ '<label>What did you actually do?<input name="actual" value="'+esc(r.actual)+'" placeholder="Actual load, grade, time or uneven sets"></label>'+
  numberField('percent','Success (%) · 0 if skipped',r.percent??100,0,100,1)+
  '<label>Exercise comment<textarea name="comment">'+esc(r.comment)+'</textarea></label><label>Session notes<textarea name="notes">'+esc(s.notes)+'</textarea></label>'+
  '<div class="tools">'+(runStep?named('previous','Previous'):'')+named('pauseRun','Save & pause')+'</div>',runStep===all.length-1?'Finish '+(s.kind==='Test'?'test':'session'):'Save & next'))
@@ -469,10 +488,10 @@ function runSession(){
 function runSave(action){
  const f=$('#modRun')
  if(!f.reportValidity())return
- const s=editing,{actual,percent,comment,notes}=dataOf(f)
+ const s=editing,{actual,percent,comment,notes,actualSets,actualReps}=dataOf(f)
  s.notes=notes
  s.results??=[]
- s.results[runStep]={actual,percent:+percent,comment}
+ s.results[runStep]={actual,percent:+percent,comment,...(actualSets!=null?{sets:+percent?+actualSets:0,reps:+percent?+actualReps:0}:{})}
  if(action==='next')runStep++
  if(action==='previous')runStep--
  s.done=runStep===flat(baseSession(s)).length
@@ -489,7 +508,13 @@ function moduleClick(action,a,b,c){
  if($('#details'))editing.notes=$('#details').notes.value
  switch(action){
  case 'plans':return planMenu()
- case 'newPlan':planDraft={title:'',start:today,length:84,phases:['Volume','Strength','Performance'].map(name=>({name,days:28}))};return planEditor()
+ case 'newPlan':return show('Create new plan','<p>How would you like to build your training?</p><div class="planChoices">'+
+ named('automatic',icon('Plan')+'<span><b>Automatic</b>Use your goals, equipment and test results to generate a schedule.</span>'+icon('arrow'))+
+ named('customPlan',icon('Calendar')+'<span><b>Custom</b>Choose your blocks, exercises, sessions and progression.</span>'+icon('arrow'))+'</div>')
+ case 'automatic':
+  draft={...clone(demo),start:today,tests:null,grade:'',band:false,boulder:false,board:null,angle:null,hang:false,ready:false,fingers:null}
+  return setup()
+ case 'customPlan':planDraft={title:'',start:today,length:84,phases:['Volume','Strength','Performance'].map(name=>({name,days:28}))};return planEditor()
  case 'duplicate':planDraft={...clone(data.p),title:data.p.title+' copy',start:today,duplicate:true};return planEditor()
  case 'manage':planDraft={...clone(data.p),edit:true};return planEditor()
  case 'cutPhase':collectPhases();planDraft.phases.splice(i,1);return planEditor()

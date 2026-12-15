@@ -42,3 +42,14 @@ dialog{width:min(510px,96%);padding:26px;border:0;border-radius:20px;color:inher
  .phases strong{font-size:14px;max-width:100%}.phases span{font-size:11px}
 }
 .cell[data-day]{cursor:pointer}.planline button:last-child{font-weight:700}
+
+.planChoices{display:grid;gap:12px;margin:20px 0 6px}
+.planChoices button{display:grid;grid-template-columns:30px 1fr 18px;gap:12px;text-align:left;padding:20px 16px;line-height:1.45;font-weight:400;color:#526960}
+.planChoices button:hover,.planChoices button:focus-visible{background:#edf6ef;border-color:#62957d}
+.planChoices svg{color:#246349}.planChoices svg:first-child{width:26px;height:26px}
+.planChoices b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+#modRun .target{flex-wrap:wrap;overflow-wrap:anywhere}
+#modRepeat .pair,#modBuild .pair{align-items:end}
+#modRepeat h3{margin-top:22px;border-top:1px solid var(--rule);padding-top:16px;margin-bottom:0}
+#modRepeat #progressHelp{margin-top:0}
+#modRepeat .scroll{overflow-wrap:anywhere}
