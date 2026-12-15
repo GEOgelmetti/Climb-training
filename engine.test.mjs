@@ -69,3 +69,30 @@ test('equipment matrix, deload, recovery and mixed sessions',()=>{
   assert.ok(workout(plan,'hang',1,true).type!=='hang')
  }
 })
+
+import {periods,phaseAt,repeatSeries} from './engine.mjs'
+test('blocks cover leap day and roll into the next month without overlap',()=>{
+ const plan={start:'2028-02-26',phases:[{name:'Volume',days:4},{name:'Peak',days:10}]}
+ assert.equal(periods(plan)[0].finish,'2028-02-29')
+ assert.equal(phaseAt(plan,'2028-03-01').name,'Peak')
+ assert.equal(phaseAt(plan,'2028-03-11'),undefined)
+})
+const sampleSet={day:'2027-03-21',sections:[
+ {name:'Prep',exercises:[{unit:'Time',value:90}]},
+ {name:'Main',exercises:[{unit:'Weight',value:20,recovery:120},{unit:'French grade',value:'6a'}]}
+]}
+test('weekly progression compounds only selected sections across DST',()=>{
+ const result=repeatSeries(sampleSet,'2027-04-04',7,3,[1])
+ assert.deepEqual(result.map(s=>s.day),['2027-03-28','2027-04-04'])
+ assert.deepEqual(result[1].sections[1].exercises,[{unit:'Weight',value:21.22,recovery:120},{unit:'French grade',value:'6a+'}])
+ assert.equal(result[1].sections[0].exercises[0].value,90)
+ assert.equal(sampleSet.sections[1].exercises[0].value,20)
+})
+test('every three days with a reduction, optional grade steps and range limits',()=>{
+ const copies=repeatSeries(sampleSet,'2027-03-28',3,-10,[0,1],10)
+ assert.equal(copies.length,2)
+ assert.equal(copies[1].sections[0].exercises[0].value,72.9)
+ assert.equal(copies[0].sections[1].exercises[1].value,'5c+')
+ assert.throws(()=>repeatSeries(sampleSet,'2027-03-28',0,10,[0]))
+ assert.throws(()=>repeatSeries(sampleSet,'2027-03-22',7,0,[]))
+})

@@ -174,3 +174,39 @@ export function conflicts(items,s){
  if(!s.rest)return []
  return items.filter(t=>t.id!==s.id&&t.rest&& (t.day<s.day?gap(t.day,s.day)<=t.rest:gap(s.day,t.day)<=s.rest))
 }
+
+export const grades=['1','2','3','3+',...['4','5','6','7','8','9'].flatMap(n=>['a','a+','b','b+','c','c+'].map(letter=>n+letter))].slice(0,-1)
+export function periods(p){
+ let start=p.start
+ return p.phases.map((b,i)=>{
+  const finish=add(start,b.days-1),part={...b,start,finish,i}
+  start=add(finish,1)
+  return part
+ })
+}
+export function phaseAt(p,day){
+ return p.phases&&periods(p).find(b=>day>=b.start&&day<=b.finish)
+}
+export function repeatSeries(source,until,interval,change,selected,step=5){
+ if(!Number.isInteger(interval)||interval<1||!Number.isFinite(change)||change<=-100||step<=0||!Number.isFinite(step))throw Error('Check interval, percentage and grade step.')
+ const count=Math.floor(gap(source.day,until)/interval)
+ if(!Number.isFinite(count)||count<1||count>366)throw Error('Choose an end date that produces 1–366 repeats.')
+ return Array.from({length:count},(_,i)=>{
+  const n=i+1,copy=structuredClone(source)
+  copy.day=add(source.day,n*interval)
+  copy.sections.forEach((section,j)=>{
+   if(!selected.includes(j))return
+   for(const e of section.exercises){
+    if(e.unit==='French grade'){
+     const shift=Math.trunc(n*change/step)
+     e.value=grades[Math.max(0,Math.min(grades.length-1,grades.indexOf(e.value)+shift))]
+    }else if(e.unit){
+     const result=Number(e.value)*(1+change/100)**n
+     if(!Number.isFinite(result)||result>1000000)throw Error('Progression exceeds the supported range. Reduce the change or duration.')
+     e.value=Math.round(result*100)/100
+    }
+   }
+  })
+  return copy
+ })
+}
