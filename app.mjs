@@ -18,6 +18,7 @@ function show(title,html){
  modal.classList.remove("builder");document.body.append($("#toast"));modal.innerHTML='<div class="row"><h2>'+title+'</h2>'+btn('close','×','close','aria-label="Close"')+'</div>'+html
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
+ for(const panel of modal.querySelectorAll('.repLog'))drawReps(panel)
 }
 function render(){
  const {p,items,sample}=data
@@ -136,6 +137,7 @@ function review(s){
  editing=structuredClone(s)
  const next=data.items.find(t=>t.id!==s.id&&t.day>=s.day&&t.rest)
  show(esc(s.name),form('details',`<div class="tools">${(!s.done?named('run',s.playback?'▶ Resume':'▶ Play','primary'):'')+named('register',s.done?'Edit actuals':'Register as done',s.done?'primary':'outline')+named('copy','Copy')+named('repeat','Repeat')+named('store','Save to library')}</div><p>${s.optional?'Optional · ':''}${esc(s.venue)} · ${s.minutes} min · ${fmt(s.day,{dateStyle:'medium'})}</p>
+ ${!s.done&&!s.results?named('modify','Edit sets, reps & intensity','outline'):''}
  ${activityLine(s.recording)}${heartReport(s)}
  <details><summary>Watch workout</summary><p>Generic FIT for compatible Garmin devices. Time targets become timed steps. Other exercises advance manually. Device displays may shorten cues. Use the instructions below for Suunto App.</p>${named('watchFile','Download workout FIT')}</details>
  <article><b>${rest(s)} recommended after</b><p>${s.rest?'Next training from '+fmt(add(s.day,s.rest+1))+'. ':'Easy recovery only. '}${next?'Currently '+Math.max(0,gap(s.day,next.day)-1)+' full days before '+esc(next.name)+'.':''}</p>${conflictText(s)}</article>
@@ -143,7 +145,7 @@ function review(s){
  <p>Rest longer if needed. Stop for pain or loss of control.</p>
  <label>Session notes<textarea name="notes">${esc(s.notes)}</textarea></label>
  <input name="done" type="hidden" value="${s.done?'yes':''}">
- ${s.sections||s.results?'<div class="tools">'+(!s.results?named('modify','Edit'):'')+named('move','Move')+'</div>':btn('edit','Edit or move','outline')+named('modify','Set up sets & reps')} ${btn('delete','Delete','danger')}`,'Save session'))
+ ${s.sections||s.results?'<div class="tools">'+named('move','Move')+'</div>':btn('edit','Edit or move','outline')} ${btn('delete','Delete','danger')}`,'Save session'))
 }
 function conflictText(s){
  const names=conflicts(data.items,s).map(t=>esc(t.name)+' ('+fmt(t.day)+')')
@@ -162,7 +164,8 @@ function commit(s){
  cursor=page==='Logbook'?completedDay(s):s.day;modal.close();save()
  if(conflicts(data.items,s).length)toast('Short recovery gap. Check the flagged sessions.')
 }
-modal.oninput=()=>{
+modal.oninput=event=>{
+ updateRepLog(event.target)
  if($('#modPlan'))phaseCount()
  if($('#modRepeat'))previewRepeat()
  updateLoad()
@@ -591,7 +594,7 @@ function summaryOf(t){
 }
 function picker(kind,where){
  const list=library()[kind]
- show('Saved '+kind,'<p>Select a copy to customise.</p>'+list.map((t,i)=>named('pick:'+kind+':'+where+':'+i,'<b>'+esc(t.name)+'</b><span>'+esc(summaryOf(t))+'</span>','pick')).join('')+(list.length?'':'<p>No saved '+kind+' yet.</p>')+named(where==='day'?(page==='Logbook'?'pastDay':'backDay'):'compose','Back'))
+ show('Saved '+kind,'<p>Select a copy to customise.</p>'+list.map((t,i)=>named('pick:'+kind+':'+where+':'+i,'<b>'+esc(t.name)+'</b><span>'+esc(summaryOf(t))+'</span>','pick')).join('')+(list.length?'':'<p>No saved '+kind+' yet.</p>')+(where==='day'&&kind==='sessions'?named('build','＋ New session'):'')+named(where==='day'?(page==='Logbook'?'pastDay':'backDay'):'compose','Back'))
 }
 function dayTools(){
  const phase=phaseAt(data.p,selectedDay)
@@ -612,7 +615,7 @@ function exerciseEditor(e,i,j){
  return '<div class="drill"><div class="row"><small>Exercise '+(j+1)+'</small>'+arrows('ex',i,j)+'</div>'+
  field('exercise'+k,'Exercise name',e.name,'text','maxlength="100"')+
  '<label>Description<textarea name="desc'+k+'" placeholder="Movement cues, equipment or variations…">'+esc(e.description)+'</textarea></label>'+
- '<div class="pair">'+numberField('sets'+k,'Sets',e.sets??1,1)+numberField('reps'+k,'Reps per set',e.reps??1,1)+'</div>'+
+ '<h3>Sets & repetitions</h3><div class="pair">'+numberField('sets'+k,'Sets',e.sets??1,1)+numberField('reps'+k,'Reps per set',e.reps??1,1)+'</div>'+
  '<div class="pair">'+select('unit'+k,'Intensity',unitChoices,e.unit||'Reps only')+'<div id="target'+k+'">'+intensity(e,k)+'</div></div>'+
  '<div class="pair">'+numberField('repRest'+k,'Rest per rep (s)',e.repRest??0,0,86400)+numberField('rest'+k,'Rest per set (s)',e.recovery,0,86400)+'</div></div>'
 }
@@ -677,7 +680,8 @@ function repeatUI(){
  select('mode','Repeat pattern',['Weekly on '+fmt(s.day,{weekday:'long'}),'Every N days','Weekly this month'],'')+
  '<div id="spacing" hidden>'+numberField('interval','Every how many days?',3,1,1095)+'</div>'+
  field('until','Through',until,'date','min="'+add(s.day,1)+'" '+(custom()?'max="'+finish()+'"':''))+
- '<h3>Progression</h3><div class="pair">'+select('progression','Change',['Intensity','Volume'],'Intensity')+numberField('percent','Per repeat (%)',0,-99,100,0.1)+'</div>'+
+ '<h3>Progression</h3><div class="progressButtons" role="group" aria-label="Progression">'+
+ ['Intensity','Volume'].map((name,i)=>'<label><input type="radio" name="progression" value="'+name+'" '+(i?'':'checked')+'><span><b>'+name+'</b>'+(i?'Sets or reps':'Weight, time or grade')+'</span></label>').join('')+'</div>'+numberField('percent','Per repeat (%)',0,-99,100,0.1)+
  '<div id="volumeChoice" hidden>'+select('dimension','Change volume through',['Reps per set','Sets'],'Reps per set')+'</div>'+
  '<p id="progressHelp"></p><b>Apply to sections</b>'+
  s.sections.map((b,i)=>'<label class="check"><input type="checkbox" name="part" value="'+i+'" '+(b.name.toLowerCase()==='main'?'checked':'')+'>'+esc(b.name)+'</label>').join('')+
@@ -728,15 +732,90 @@ function historyDay(day){
  (planned.length?'<h3>Register a planned session</h3>'+planned.map(session).join(''):'')+
  (done.length?'<h3>Completed</h3>'+done.map(session).join(''):''))
 }
+// Store only exceptions to the bulk result. Large sessions render one page at a time.
+const repPageSize=48
+function repState(panel){
+ const i=panel.dataset.index,e=panel.exercise,r=editing.results?.[i]
+ const fields=panel.closest('form').elements
+ const get=(name,fallback)=>panel.dataset.edit?fields.namedItem(name+i).value:fallback
+ const sets=Math.min(9999,Math.max(0,Math.floor(+get('sets',r?.sets??e.sets))))
+ const reps=Math.min(9999,Math.max(0,Math.floor(+get('reps',r?.reps??e.reps))))
+ const value=get('actual',r?.actual??e.value)
+ const rows=Math.max(sets,e.sets),cols=Math.max(reps,e.reps)
+ const included=(s,n)=>s<=sets&&n<=reps
+ let count=sets*reps
+ for(const [key,item] of Object.entries(panel.changes)){
+  const [s,n]=key.split('_').map(Number)
+  if(s<=rows&&n<=cols)count+=Number(item.done)-Number(included(s,n))
+ }
+ return {rows,cols,value,included,count}
+}
+function drawReps(panel){
+ const i=panel.dataset.index,edit=panel.dataset.edit
+ const e=panel.exercise??=exercises(editing)[i]
+ panel.changes??=clone(editing.results?.[i]?.changes||{})
+ const {rows,cols,value,included,count}=repState(panel)
+ const total=rows*cols
+ const start=panel.offset=Math.max(0,Math.min(panel.offset||0,Math.floor((total-1)/repPageSize)*repPageSize))
+ let html='<div class="row"><b>Individual reps</b><small class="repCount">'+count+' completed</small></div>'
+ html+='<div class="repScroll"><div class="repLine repHead"><span>Set · Rep</span><span>Target</span><span>Actual</span><span>Done</span></div>'
+ const unit=e.unit==='Weight'?' kg':e.unit==='Time'?' s':''
+ for(let k=start;k<Math.min(start+repPageSize,total);k++){
+  const s=Math.floor(k/cols)+1,n=k%cols+1,key=s+'_'+n
+  const change=panel.changes[key],done=change?.done??included(s,n)
+  const actual=change?.value??value
+  const label='Set '+s+', rep '+n
+  const attrs=' aria-label="'+label+' actual'+unit+'" class="repValue" '+(done?'':'disabled')
+  const input=e.unit==='French grade'?'<select'+attrs+'>'+grades.map(g=>'<option '+(actual===g?'selected':'')+'>'+g+'</option>').join('')+'</select>':
+   e.unit?'<input type="number" step="any" required '+attrs+' value="'+esc(actual)+'">':'Done'
+  html+='<div class="repLine" data-rep="'+key+'"><b>'+s+' · '+n+'</b><span>'+esc(s<=e.sets&&n<=e.reps?loadLabel(e)||'1 rep':'Extra')+'</span>'+
+   (edit?input+'<input class="repDone" type="checkbox" aria-label="'+label+' done" '+(done?'checked':'')+'>':
+    '<span>'+esc(done?(e.unit?actual+unit:'Done'):'—')+'</span><span>'+(done?'✓':'Skip')+'</span>')+'</div>'
+ }
+ html+='</div>'
+ if(total>repPageSize)html+='<div class="tools">'+(start?named('repPage:'+i+':-'+repPageSize,'Previous'):'')+
+  (start+1)+'–'+Math.min(start+repPageSize,total)+' of '+total+
+  (start+repPageSize<total?named('repPage:'+i+':'+repPageSize,'Next'):'')+'</div>'
+ panel.innerHTML=html
+}
+function updateRepLog(input){
+ const panel=input.closest('.compare')?.querySelector('.repLog')
+ if(!panel)return
+ const i=panel.dataset.index,row=input.closest('[data-rep]')
+ if(row){
+  const done=row.querySelector('.repDone').checked
+  const field=row.querySelector('.repValue')
+  if(field)field.disabled=!done
+  const change=panel.changes[row.dataset.rep]={done}
+  if(field&&field.value!=='')change.value=field.value
+  if(!input.matches('.repDone'))return
+ }else if(input.name==='sets'+i||input.name==='reps'+i||input.name==='actual'+i){
+  if(!input.checkValidity())return
+  drawReps(panel)
+  if(input.name==='actual'+i)return
+ }else return
+ const count=repState(panel).count,e=panel.exercise
+ panel.querySelector('.repCount').textContent=count+' completed'
+ input.form.elements.namedItem('percent'+i).value=count?Math.max(1,Math.min(100,Math.round(100*count/(e.sets*e.reps)))):0
+}
+function skipAll(panel){
+ panel.changes={}
+ for(const name of ['sets','reps'])panel.closest('form').elements.namedItem(name+panel.dataset.index).value=0
+ drawReps(panel)
+}
 function comparison(e,index,editable=false){
  const r=editing.results?.[index]||{}
  const numbers=e.sets!=null
+ const bulk=r.actual==='Skipped'?e.value:r.actual??e.value
+ const value=Number.isFinite(parseFloat(bulk))?parseFloat(bulk):e.value
  const actual=editable?
  (numbers?numberField('sets'+index,'Sets',r.sets??e.sets,0)+numberField('reps'+index,'Reps per set',r.reps??e.reps,0):'')+
- '<label>'+(e.unit==='Weight'?'Load (kg)':e.unit==='Time'?'Seconds per rep':e.unit==='French grade'?'Grade':'What you did')+'<input name="actual'+index+'" value="'+esc(r.actual??loadLabel(e))+'"></label>'+
+ (numbers&&e.unit?(e.unit==='French grade'?select('actual'+index,'Default grade',grades,bulk):field('actual'+index,e.unit==='Weight'?'Default kg':'Default seconds',value,'number','step="any"')):
+ '<label>What you did<input name="actual'+index+'" value="'+esc(r.actual??loadLabel(e))+'"></label>')+
  numberField('percent'+index,'Success (%)',r.percent??100,0,100):
- (editing.results?.[index]?'<b>'+esc(r.sets!=null?r.sets+' × '+r.reps+' reps':'')+'</b><p>'+esc(r.actual)+'</p><strong>'+esc(r.percent)+'%</strong><p>'+esc(r.comment)+'</p>':'<p>Not logged</p>')
+ (editing.results?.[index]?'<b>'+esc(r.count!=null? r.count+' reps completed':r.sets!=null?r.sets+' × '+r.reps+' reps':'')+'</b><p>'+esc(r.count!=null&&e.unit?loadLabel({...e,value:r.actual}):r.actual)+'</p><strong>'+esc(r.percent)+'%</strong><p>'+esc(r.comment)+'</p>':'<p>Not logged</p>')
  return '<article class="compare"><small>'+esc(e.section)+'</small><h3>'+esc(e.name)+'</h3><div class="comparison"><div><strong>Planned</strong><p>'+esc(editing.unplanned?'Unplanned':labelValue(e))+'</p><p>'+esc(e.description)+'</p><p>'+esc(recoveryLabel(e))+'</p></div><div><strong>Actual</strong>'+actual+'</div></div>'+
+ (numbers&&(editable||r.count!=null)?'<div class="repLog" id="repLog'+index+'" data-index="'+index+'" '+(editable?'data-edit="yes"':'')+'></div>':'')+
  (editable?'<label>Comment or substitution<textarea name="comment'+index+'">'+esc(r.comment)+'</textarea></label>':'')+'</article>'
 }
 function logFields(){
@@ -745,12 +824,13 @@ function logFields(){
  '<label>Session notes<textarea name="notes">'+esc(editing.notes)+'</textarea></label>'+matchPicker(editing)
 }
 function register(){
- show('Register as done',form('register','<h3>'+esc(editing.name)+'</h3>'+logFields()+'<p>Correct each target and enter 0% for skipped work.</p>'+exercises(editing).map((e,i)=>comparison(e,i,true)).join(''),'Save completed session'))
+ show('Register as done',form('register','<h3>'+esc(editing.name)+'</h3>'+logFields()+'<p>Reps start as completed. Change a value or untick a missed rep.</p>'+exercises(editing).map((e,i)=>comparison(e,i,true)).join(''),'Save completed session'))
 }
 function setResult(i,v){
  const present=v['sets'+i]!=null,percent=+v['percent'+i]
  editing.results??=[]
- editing.results[i]={actual:percent?v['actual'+i]:'Skipped',percent,comment:v['comment'+i],...(present?{sets:percent?+v['sets'+i]:0,reps:percent?+v['reps'+i]:0}:{})}
+ const panel=$('#repLog'+i)
+ editing.results[i]={actual:present||percent?v['actual'+i]:'Skipped',percent,comment:v['comment'+i],...(present?{sets:+v['sets'+i],reps:+v['reps'+i],count:repState(panel).count,changes:panel.changes}:{})}
 }
 function recordDone(v){
  const s=editing
@@ -937,9 +1017,20 @@ function moduleClick(action,a,b,c){
  case 'pauseTime':return pauseTime()
  case 'advance':return advance()
  case 'stopExercise':return player('result')
- case 'skipExercise':player('result');$('#modRun').elements.namedItem('percent'+runStep).value=0;return
+ case 'skipExercise':player('result');$('#modRun').elements.namedItem('percent'+runStep).value=0
+  if($('#modRun .repLog'))skipAll($('#modRun .repLog'))
+  return
  case 'pauseRun':return pausePlay()
- case 'unplanned':if(!modal.open)selectedDay=today;startBuild();return compose()
+ case 'unplanned':
+  if(!modal.open)selectedDay=today
+  return show('Add unplanned session','<p>'+lineDate(selectedDay)+' · You can change the date before saving.</p><div class="planChoices">'+
+   named('which:sessions:day',icon('Library')+'<span><b>Saved session</b>Choose a copy from your library ('+library().sessions.length+')</span>'+icon('arrow'))+
+   named('build',icon('custom')+'<span><b>New session</b>Build from scratch or reuse exercises</span>'+icon('arrow'))+'</div>')
+ case 'repPage':{
+  const panel=$('#repLog'+i)
+  for(const field of panel.querySelectorAll('.repValue'))if(!field.reportValidity())return
+  panel.offset+=Number(b)
+  drawReps(panel);panel.scrollIntoView({block:'nearest'});return}
  case 'pastDay':return historyDay(selectedDay)
  case 'cloud':cloudPanel();return syncNow()
  case 'refreshCloud':return syncNow(true)

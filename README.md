@@ -18,7 +18,9 @@ An installable, offline-capable climbing planner for adult recreational climbers
 
 ## Completed calendar
 
-Open a past planned session and choose **Register as done** to record results and comments. In **Logbook**, select a date to review or edit results, or choose **Add unplanned session** to use the session builder and your saved exercises. Unplanned entries stay out of shared schedules.
+Open a planned session and choose **Edit sets, reps & intensity** to define targets. Use **Register as done** or complete an exercise in the player to review individual reps. Each row starts at its target. Untick missed reps or change a single weight, time or French grade. The completion percentage updates when you tick or untick a rep. You can also enter your own success score. Use **Edit actuals** to make corrections later.
+
+In **Logbook**, select a date or choose **Add unplanned session**. Pick **Saved session** for a copy or **New session** to start from scratch. Unplanned entries stay out of shared schedules.
 
 Volume rounds to whole sets or reps with a minimum of one. For example, increasing four sets of eight reps at 20 kg by 50% gives six sets of eight, four sets of twelve, or four sets of eight at 30 kg, depending on your selection. Each repeat is calculated from the original values before rounding.
 

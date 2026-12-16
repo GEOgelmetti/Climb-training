@@ -79,3 +79,19 @@ dialog{width:min(510px,96%);padding:26px;border:0;border-radius:20px;color:inher
 @media(max-width:500px){.comparison>div{padding:10px}.comparison{gap:5px}.calendarTabs{display:flex}.calendarTabs button{flex:1}.journal .row{flex-wrap:wrap}.journal .tools button{flex-grow:1}}
 
 .planline{position:relative;z-index:1;margin-bottom:0}.planline button{padding:7px 0}.calendarTabs{margin-top:8px}
+.progressButtons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.progressButtons label{position:relative;margin:0;cursor:pointer}
+.progressButtons input{position:absolute;opacity:0;width:1px;height:1px}
+.progressButtons span{display:block;border:1px solid #94aba5;border-radius:12px;padding:12px 8px;text-align:center;font-size:12px;height:100%}
+.progressButtons b{display:block;font-size:16px;margin-bottom:4px}
+.progressButtons input:checked+span{background:#193d35;color:white}
+.progressButtons input:focus-visible+span{outline:3px solid #d3923a}
+.repLog{margin:18px 0 8px}
+.repScroll{max-height:340px;overflow:auto;margin-top:8px}
+.repLine{display:grid;grid-template-columns:1fr 1.1fr minmax(74px,1.3fr) 44px;align-items:center;text-align:center;font-size:13px;border-bottom:1px solid #d9e3df;min-height:42px;gap:3px}
+.repLine input.repDone{width:23px;height:23px;accent-color:#175c4c;justify-self:center;cursor:pointer;margin:0}
+.repLine .repValue{min-width:0;padding:7px 4px;margin:3px 0;text-align:center;font-size:16px;width:100%}
+.repLine:has(.repDone:not(:checked)){background:#fff1df;color:#764325}
+.repLine .repValue:disabled{opacity:.36}
+.repHead{position:sticky;top:0;background:#e5efeb;color:#193d35;font-weight:bold;min-height:34px;z-index:1}
+.repLine span{overflow-wrap:anywhere}
