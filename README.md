@@ -4,6 +4,8 @@
 
 Use this link on your phone or computer. You can start training without installing any developer tools.
 
+[Set up automatic Garmin, Suunto and Strava imports](SYNC.md)
+
 An installable, offline-capable climbing planner for adult recreational climbers. Open the hosted app in Safari on iPhone or Chrome on Android and choose **Add to Home Screen**. Install before creating a plan because browser and standalone storage can differ.
 
 ## Custom plans
@@ -12,7 +14,11 @@ An installable, offline-capable climbing planner for adult recreational climbers
 2. Select a calendar date and choose **New session** or **New test**. A day can hold several entries. Rename, remove or reorder the default Warm-up, Main and Cool-down sections. Each exercise has a description, sets, reps per set, and separate rest periods between reps and sets. Choose weight, seconds per rep, French grade or reps only.
 3. **Save & schedule** saves independent copies of the exercises, sections and session or test to your Library. You can also save to the Library alone. Tests and sessions share exercises and sections. Use **My plans** to switch schedules or **Reuse plan** to copy a plan to new dates without carrying over the results.
 4. Open an entry and select **Copy**, then choose a date and **Paste**. For a series choose **Repeat**, the interval, last date, percentage and sections to change. Select **Volume** to adjust either sets or reps per set, or **Intensity** to adjust weight, time per rep or French grade. Check the preview and recovery warnings before adding the dates. Each copy can be changed independently.
-5. **Start session** walks through each exercise. Record sets and reps completed, actual performance, percent success and comments. Save and pause or finish to view the logbook. The displayed session percentage is the arithmetic mean of the recorded percentages.
+5. Open today's session and choose **Play**. Start each section and exercise. Timed repetitions and recovery count down automatically. For untimed work, tap **Start recovery** when ready. Check the target on the left and enter what you did on the right. You can pause and resume.
+
+## Completed calendar
+
+Open a past planned session and choose **Register as done** to record results and comments. In **Logbook**, select a date to review or edit results, or choose **Add unplanned session** to use the session builder and your saved exercises. Unplanned entries stay out of shared schedules.
 
 Volume rounds to whole sets or reps with a minimum of one. For example, increasing four sets of eight reps at 20 kg by 50% gives six sets of eight, four sets of twelve, or four sets of eight at 30 kg, depending on your selection. Each repeat is calculated from the original values before rounding.
 
@@ -28,7 +34,7 @@ Open **My plans** to manage the active schedule or any saved plan.
 
 ## Watches and Strava
 
-Open **Logbook → Watch & Strava**. These features work through local files and compatible Bluetooth heart rate broadcasts. Crux does not have direct cloud account sync.
+Open **Logbook → Automatic sync** to pair your [personal sync service](SYNC.md). Once configured, it imports recent activity summaries. Crux links clear matches to completed workouts and lets you choose between ambiguous matches. You can also use local files and compatible Bluetooth heart rate broadcasts.
 
 - Start a session and select **Connect heart rate** in a browser with Web Bluetooth support. Enable Bluetooth heart rate broadcasting on your watch. Support varies by device and browser. Keep the screen on. Use Save & pause or advance an exercise to save readings. A recording with two or more readings can be downloaded from session details as TCX. Duration spans the first and last reading, including gaps. Distance and calorie values are zero placeholders.
 - Import a single recorded activity from an unzipped FIT, TCX or timestamped GPX file up to 25 MB. Attach its summary to a matching day or save a separate entry. Crux keeps summary metrics locally and discards GPS tracks. GPX duration is elapsed time. TCX uses lap duration where available.
@@ -73,7 +79,7 @@ These are conservative programming choices, without validated grade predictions 
 
 ## Privacy
 
-The app never sends scores, notes or schedules to a server. Data is in localStorage, accessible to the same browser profile and scripts on the same origin. Use separate device profiles for separate people. Storage is unencrypted, without sync or automatic backups. Clearing site data or using the erase control removes the plan. The web host receives ordinary file requests.
+Scores, notes and schedules stay in localStorage, accessible to the same browser profile and scripts on the same origin. Use separate device profiles for separate people. Storage is unencrypted, without automatic backups. Clearing site data removes the plan. The web host receives ordinary file requests. Optional watch sync keeps provider credentials and recent summaries in your personal Cloudflare service. The browser stores its pairing key. See [sync and disconnection instructions](SYNC.md).
 
 ## Local development and tests
 
@@ -81,4 +87,4 @@ For local development, run `python -m http.server 8765 --bind 127.0.0.1` from th
 
 GitHub Pages serves the main branch root. Change the cache version in sw.js with each app release.
 
-Run `node --test engine.test.mjs` for scheduling checks. The optional `node smoke.cjs` browser test requires Playwright and Edge. Run `node standalone.cjs` to create a desktop-only single-file preview. Its storage is separate from the hosted app.
+Run `node --test engine.test.mjs backend/worker.test.mjs` for scheduling and sync checks. The optional `node smoke.cjs` browser test requires Playwright and Edge. Run `node standalone.cjs` to create a desktop-only single-file preview. Its storage is separate from the hosted app.

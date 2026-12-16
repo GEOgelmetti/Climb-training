@@ -245,7 +245,7 @@ export function readPlan(raw){
 export function sharePlan({p,items},sharing=true){
  const custom=!!p.phases
  const length=custom?p.length:gap(p.start,end(p))
- const sessions=items.filter(s=>gap(p.start,s.day)>=0&&gap(p.start,s.day)<length).map(s=>{
+ const sessions=items.filter(s=>!s.unplanned&&gap(p.start,s.day)>=0&&gap(p.start,s.day)<length).map(s=>{
   const sections=s.sections||[{name:'Main',exercises:s.blocks.map((description,i)=>({name:'Step '+(i+1),description,unit:'',value:'',recovery:0}))}]
   return {...s,offset:gap(p.start,s.day),kind:s.kind||'Session',sections:sections.map(b=>({name:b.name,exercises:b.exercises.map(e=>{
    let description=e.description

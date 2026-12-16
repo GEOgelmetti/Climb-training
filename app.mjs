@@ -23,28 +23,30 @@ function render(){
  const {p,items,sample}=data
  items.sort((a,b)=>a.day.localeCompare(b.day))
  $('nav').innerHTML=['Calendar','Plan','Library','Logbook'].map(k=>btn(k,icon(k)+k,page===k?'active':'')).join('')
- const next=items.find(s=>s.results&&!s.done)||items.find(s=>!s.done&&s.day>=today),done=items.filter(s=>s.done),core=items.filter(s=>!s.optional),count=core.filter(s=>s.done).length
+ const next=items.find(s=>s.playback&&!s.done)||items.find(s=>!s.done&&!s.unplanned&&s.day>=today),done=items.filter(s=>s.done),core=items.filter(s=>!s.optional&&!s.unplanned),count=core.filter(s=>s.done).length
  const plan=custom()?landing(p):`<section class="banner"><small>${sample?'Sample plan':'My plan'} &nbsp; / &nbsp; ${p.months} month${p.months===1?'':'s'}</small><h1>${p.goal}</h1><div>${areas[focus(p)]} focus &nbsp;·&nbsp; ${p.days} days/week</div>${btn(sample?'mod:newPlan':'setup', (sample?'Create new plan':'Edit my plan')+icon('arrow'),'white')}</section>`
  const summary=`<section class="next"><div class="row"><small>Up next</small><span>${next?next.day===today?'Today':fmt(next.day,{weekday:'short',month:'short',day:'numeric'}):''}</span></div>${next?`<h2><i class="${next.type}">${icon(next.type)}</i>${esc(next.name)}</h2><div class="meta">${icon('clock')} ${next.minutes} min &nbsp; · &nbsp; ${warning(next)+rest(next)} after</div>${btn('open:'+next.id,'View session '+icon('arrow'),'link')}`:'<h2>No upcoming sessions</h2>'+btn('add','Add a session','link')}</section>`
- $('main').innerHTML=page==='Library'?libraryPage():page==='Calendar'?'<div class="hero">'+plan+summary+'</div>'+(custom()?phaseBar():'')+calendar():page==='Plan'&&custom()?'<div class="hero">'+plan+summary+'</div>'+phaseBar()+'<section class="panel"><h2>'+count+' of '+core.length+' completed</h2><p>Select a block to open its dates. Tap a day to schedule one or more sessions or tests.</p>'+named('plans','My plans')+'</section>':page==='Plan'?`<div class="hero">${plan}<section class="next"><small>Plan progress</small><h2>${count} of ${core.length} sessions</h2><progress value="${count}" max="${core.length}"></progress><p>${fmt(p.start)} – ${fmt(add(end(p),-1))} · ${p.extras} optional/week</p></section></div>
+ $('main').innerHTML=page==='Library'?libraryPage():page==='Calendar'?calendarTabs()+'<div class="hero">'+plan+summary+'</div>'+(custom()?phaseBar():'')+calendar():page==='Plan'&&custom()?'<div class="hero">'+plan+summary+'</div>'+phaseBar()+'<section class="panel"><h2>'+count+' of '+core.length+' completed</h2><p>Select a block to open its dates. Tap a day to schedule one or more sessions or tests.</p>'+named('plans','My plans')+'</section>':page==='Plan'?`<div class="hero">${plan}<section class="next"><small>Plan progress</small><h2>${count} of ${core.length} sessions</h2><progress value="${count}" max="${core.length}"></progress><p>${fmt(p.start)} – ${fmt(add(end(p),-1))} · ${p.extras} optional/week</p></section></div>
  <section class="panel"><div class="row"><h2>Assessment</h2>${btn('retest','Edit test','outline')}</div><p>${p.level} · ${esc(p.grade)} · ${gear(p).join(', ')}</p>${report(p)}${p.tests.map(t=>'<article><b>'+esc(t.name)+' · '+t.score+'/5</b><p>'+esc(t.text)+'</p></article>').join('')}<p>${rationale(p)}</p>${(data.history||[]).map(t=>'<article><small>Previous plan · '+fmt(t.date,{dateStyle:'medium'})+'</small><p>'+esc(fingerprint(t.h))+'</p><p>'+esc(t.h.repeatSetup)+'</p></article>').join('')}</section>`:
- `<section class="panel"><small>${sample?'Sample plan':'Training history'}</small><div class="row"><h1>Logbook</h1>${named('devices','Watch & Strava')}</div><p>${done.length} completed · ${done.reduce((n,s)=>n+s.minutes,0)} planned minutes</p>${done.slice().reverse().map(s=>'<article>'+fmt(s.day,{dateStyle:'medium'})+session(s)+activityLine(s.recording)+'<p>'+esc(s.notes)+'</p></article>').join('')||'Mark a session complete to see your notes here.'}</section>`
+ completedCalendar(done)
  $('main').insertAdjacentHTML('afterbegin','<div class="planline">'+named('plans','My plans ▾','link')+'<span>'+esc(sample?'Sample plan':labelPlan(p))+'</span>'+named('newPlan','＋ New plan','link')+'</div>')
  if(localStorage.getItem(draftKey))$('main').insertAdjacentHTML('afterbegin','<div class="row pending"><b>Assessment saved</b>'+btn('resume','Continue test','outline')+btn('discard','Discard','link')+'</div>')
  $('main').insertAdjacentHTML('beforeend','<footer>Saved only in this browser · '+btn('privacy','Privacy & installation','link')+'</footer>')
 }
 function session(s){
- return btn('open:'+s.id,`<b>${s.done?'✓':icon(s.type)}${s.kind==='Test'?'Test · ':''}${esc(s.name)}</b><span>${s.done&&sumResults(s)?sumResults(s)+' · ':''}${warning(s)}${s.minutes}m · ${rest(s)}${s.optional?' · Optional':''}</span>`,'event '+s.type,'draggable="true"')
+ return btn('open:'+s.id,`<b>${s.done?'✓':icon(s.type)}${s.kind==='Test'?'Test · ':''}${esc(s.name)}</b><span>${s.done&&sumResults(s)?sumResults(s)+' · ':''}${warning(s)}${s.done?(s.actualMinutes??s.minutes):s.minutes}m · ${s.unplanned?'Unplanned':rest(s)}${s.optional?' · Optional':''}</span>`,'event '+s.type,'draggable="true"')
 }
 function calendar(){
+ const past=page==='Logbook'
  let first=cursor.slice(0,8)+'01',d=date(first);d.setMonth(d.getMonth()+1)
  let from=monday(first),length=Math.ceil(gap(from,iso(d))/7)*7
  let cells=Array.from({length},(_,i)=>{
- const day=add(from,i),other=day.slice(0,7)!==first.slice(0,7),items=data.items.filter(s=>s.day===day)
- const phase=phaseAt(data.p,day)
- if(view==='Agenda'&&(other||custom()&&!phase))return ''
- if(custom()&&!phase)return '<div class="cell outside">'+date(day).getDate()+'</div>'
- return `<div data-day="${day}" class="cell ${other?'other':''} ${day===today?'today':''}">${btn('day:'+day,(view==='Agenda'?fmt(day,{weekday:'short'})+' ':'')+date(day).getDate(),'num','aria-label="Add session on '+fmt(day)+'"')}${phase?'<span class="phaseTag tone'+phase.i%3+'">'+esc(phase.name)+'</span>':''}${items.map(session).join('')|| (view==='Agenda'?btn('day:'+day,'＋ Add session','empty'):'')}</div>`
+ const day=add(from,i),other=day.slice(0,7)!==first.slice(0,7),items=data.items.filter(s=>past?s.done&&completedDay(s)===day:!s.unplanned&&s.day===day)
+ const phase=!past&&phaseAt(data.p,day)
+ if(past&&day>today)return view==='Agenda'?'':'<div class="cell outside">'+date(day).getDate()+'</div>'
+ if(view==='Agenda'&&(other||!past&&custom()&&!phase))return ''
+ if(!past&&custom()&&!phase)return '<div class="cell outside">'+date(day).getDate()+'</div>'
+ return `<div data-day="${day}" class="cell ${other?'other':''} ${day===today?'today':''}">${btn('day:'+day,(view==='Agenda'?fmt(day,{weekday:'short'})+' ':'')+date(day).getDate(),'num','aria-label="Add session on '+fmt(day)+'"')}${phase?'<span class="phaseTag tone'+phase.i%3+'">'+esc(phase.name)+'</span>':''}${items.map(session).join('')|| (view==='Agenda'?btn('day:'+day,past?'＋ Log session':'＋ Add session','empty'):'')}</div>`
  }).join('')
  return `<div class="toolbar"><h2>${fmt(cursor,{month:'long',year:'numeric'})}</h2><div class="controls">${btn('prev',icon('left'),'outline','aria-label="Previous month"')+btn('today','Today','outline')+btn('next',icon('right'),'outline','aria-label="Next month"')}</div><div class="switch">${['Month','Agenda'].map(x=>btn(x,x,view===x?'selected':'')).join('')}</div></div>
  <div class="legend">${Object.entries(types).filter(([k])=>custom()?['custom','test'].includes(k):!['custom','test'].includes(k)||data.items.some(s=>s.type===k)).map(([k,v])=>'<span class="'+k+'">'+v+'</span>').join('')}</div>
@@ -118,6 +120,7 @@ function preview(){
 }
 const week=day=>Math.floor(gap(data.p.start,day)/7)
 function options(day){
+ if(page==='Logbook')return historyDay(day)
  selectedDay=day
  if(custom()){
  if(!phaseAt(data.p,day))return toast('Select a date in this plan.')
@@ -132,14 +135,14 @@ function options(day){
 function review(s){
  editing=structuredClone(s)
  const next=data.items.find(t=>t.id!==s.id&&t.day>=s.day&&t.rest)
- show(esc(s.name),form('details',`<div class="tools">${named('run',s.done?'Review results':s.results?'Resume session':s.kind==='Test'?'Start test':'Start session','primary')+named('copy','Copy')+named('repeat','Repeat')+named('store','Save to library')}</div><p>${s.optional?'Optional · ':''}${esc(s.venue)} · ${s.minutes} min · ${fmt(s.day,{dateStyle:'medium'})}</p>
+ show(esc(s.name),form('details',`<div class="tools">${(!s.done?named('run',s.playback?'▶ Resume':'▶ Play','primary'):'')+named('register',s.done?'Edit actuals':'Register as done',s.done?'primary':'outline')+named('copy','Copy')+named('repeat','Repeat')+named('store','Save to library')}</div><p>${s.optional?'Optional · ':''}${esc(s.venue)} · ${s.minutes} min · ${fmt(s.day,{dateStyle:'medium'})}</p>
  ${activityLine(s.recording)}${heartReport(s)}
  <details><summary>Watch workout</summary><p>Generic FIT for compatible Garmin devices. Time targets become timed steps. Other exercises advance manually. Device displays may shorten cues. Use the instructions below for Suunto App.</p>${named('watchFile','Download workout FIT')}</details>
  <article><b>${rest(s)} recommended after</b><p>${s.rest?'Next training from '+fmt(add(s.day,s.rest+1))+'. ':'Easy recovery only. '}${next?'Currently '+Math.max(0,gap(s.day,next.day)-1)+' full days before '+esc(next.name)+'.':''}</p>${conflictText(s)}</article>
- ${s.sections||s.results?moduleDetails(s):s.blocks.map((b,i)=>'<article><b>'+(i+1)+'</b> &nbsp; '+esc(b)+'</article>').join('')}
+ ${s.done||s.results?exercises(s).map((e,i)=>comparison(e,i)).join(''):s.sections?moduleDetails(s):s.blocks.map((b,i)=>'<article><b>'+(i+1)+'</b> &nbsp; '+esc(b)+'</article>').join('')}
  <p>Rest longer if needed. Stop for pain or loss of control.</p>
  <label>Session notes<textarea name="notes">${esc(s.notes)}</textarea></label>
- <label class="check"><input name="done" type="checkbox" ${s.done?'checked':''}>Completed</label>
+ <input name="done" type="hidden" value="${s.done?'yes':''}">
  ${s.sections||s.results?'<div class="tools">'+(!s.results?named('modify','Edit'):'')+named('move','Move')+'</div>':btn('edit','Edit or move','outline')+named('modify','Set up sets & reps')} ${btn('delete','Delete','danger')}`,'Save session'))
 }
 function conflictText(s){
@@ -151,12 +154,12 @@ function edit(){
  show('Edit session',form('editor',field('name','Session name',s.name,'text','maxlength="64"')+field('day','Date',s.day,'date')+'<div id="warning">'+conflictText(s)+'</div><div class="pair">'+field('minutes','Minutes',s.minutes,'number','min="1" max="600"')+field('rest','Full rest days after',s.rest,'number','min="0" max="7"')+'</div>'+field('venue','Location',s.venue)+'<label>Exercises · one per line<textarea name="blocks" required rows="9">'+esc(s.blocks.join('\n'))+'</textarea></label><label>Notes<textarea name="notes">'+esc(s.notes)+'</textarea></label>','Save session'))
 }
 function commit(s){
- if(custom()&&!phaseAt(data.p,s.day))return toast('Select a date inside this plan.')
+ if(!s.unplanned&&custom()&&!phaseAt(data.p,s.day))return toast('Select a date inside this plan.')
  if(!custom()&&s.optional&&(s.day<data.p.start||s.day>=end(data.p)||data.items.filter(t=>t.id!==s.id&&t.optional&&week(t.day)===week(s.day)).length>=data.p.extras)){
  toast('Choose a date in the plan with a free optional slot.');return
  }
  data.items=data.items.filter(t=>t.id!==s.id);data.items.push(s)
- cursor=s.day;modal.close();save()
+ cursor=page==='Logbook'?completedDay(s):s.day;modal.close();save()
  if(conflicts(data.items,s).length)toast('Short recovery gap. Check the flagged sessions.')
 }
 modal.oninput=()=>{
@@ -167,6 +170,7 @@ modal.oninput=()=>{
 modal.onchange=e=>{
  if(e.target.id==='planInput')return loadPlanFile(e.target)
  if(e.target.id==='recording')return loadRecording(e.target)
+ if(e.target.name==='completedOn'&&$('#matches'))$('#matches').outerHTML=matchPicker(editing,e.target.value)
  if($('#modBuild')&&e.target.name.startsWith('unit')){
  const k=e.target.name.slice(4),unit=e.target.value
  $('#target'+k).innerHTML=intensity({unit:unit==='Reps only'?'':unit,value:unit==='French grade'?'6a':''},k)
@@ -187,7 +191,9 @@ modal.onsubmit=e=>{
  case 'modPlan':return planSave()
  case 'modBuild':return saveBuild()
  case 'modMove':return commit({...editing,day:v.day})
- case 'modRun':return runSave('next')
+ case 'modRun':return playerSave(v)
+ case 'register':return recordDone(v)
+ case 'pairSync':return pairSync(v)
  case 'modRepeat':previewRepeat();if(repeatDraft){data.items.push(...repeatDraft);modal.close();save();toast(repeatDraft.length+' repeats added.')}return
  case 'goals':{
  const old=p.goal,wall=hasWall(p),prior=!!eligible(p)
@@ -212,7 +218,7 @@ modal.onsubmit=e=>{
  if(!data.sample&&data.p.fingers)history.unshift({date:data.p.start,h:data.p.fingers})
  const past=data.items.filter(s=>s.done).map(s=>({...s,id:crypto.randomUUID(),optional:false}))
  localStorage.removeItem(draftKey);switchPlan({p,history,items:custom()?generate(p):[...past,...generate(p).filter(s=>!past.some(t=>t.day===s.day))]});break}
- case 'details':commit({...editing,notes:v.notes,done:!!v.done});break
+ case 'details':commit({...editing,notes:v.notes});break
  case 'editor':commit({...editing,...v,minutes:+v.minutes,rest:+v.rest,blocks:v.blocks.split('\n').filter(Boolean)});break
  }
 }
@@ -226,10 +232,10 @@ document.onclick=e=>{
  if(b.dataset.act.startsWith('mod:'))return moduleClick(...b.dataset.act.split(':').slice(1))
  const [a,id]=b.dataset.act.split(':')
  switch(a){
- case 'close':modal.close();return
- case 'Calendar':case 'Library':case 'Plan':case 'Logbook':page=a;break
- case 'today':cursor=custom()&&!phaseAt(data.p,today)?data.p.start:today;break
- case 'prev':case 'next':{const d=date(cursor);d.setMonth(d.getMonth()+(a==='next'?1:-1),1);cursor=iso(d);if(custom())cursor=cursor<data.p.start?data.p.start:cursor>finish()?finish():cursor;break}
+ case 'close':if($('#player'))return pausePlay();modal.close();return
+ case 'Calendar':case 'Library':case 'Plan':case 'Logbook':page=a;if(page==='Logbook')cursor=today;else if(cursor<data.p.start||cursor>finish())cursor=data.p.start;break
+ case 'today':cursor=page!=='Logbook'&&custom()&&!phaseAt(data.p,today)?data.p.start:today;break
+ case 'prev':case 'next':{const d=date(cursor);d.setMonth(d.getMonth()+(a==='next'?1:-1),1);cursor=iso(d);if(page!=='Logbook'&&custom())cursor=cursor<data.p.start?data.p.start:cursor>finish()?finish():cursor;break}
  case 'Month':case 'Agenda':view=a;break
  case 'pause':{
  const values=Object.fromEntries(new FormData($('#test')))
@@ -251,18 +257,18 @@ document.onclick=e=>{
  case 'backsetup':return setup()
  case 'retestdraft':return assessment()
  case 'scheduleback':return schedule()
- case 'add':case 'day':return options(id||cursor)
+ case 'add':case 'day':return options(id||(page==='Logbook'?today:cursor))
  case 'open':return review(data.items.find(t=>t.id===id))
- case 'edit':editing.notes=$('#details').notes.value;editing.done=$('#details').done.checked;return edit()
+ case 'edit':editing.notes=$('#details').notes.value;editing.done=$('#details').done.value==='yes';return edit()
  case 'extra':case 'regular':{
  const day=$('[name=pick]').value;if(!day)return
  editing={...workout(data.p,id,Math.max(0,week(day)),a==='extra'),day,id:crypto.randomUUID()};return edit()}
  case 'delete':return show('Delete this session?',btn('remove','Delete session','primary')+' '+btn('cancel','Cancel','outline'))
  case 'cancel':return review(editing)
  case 'remove':data.items=data.items.filter(t=>t.id!==editing.id);modal.close();save();return
- case 'privacy':return show('Privacy & installation','<p>Plans and notes stay in this browser profile. Anyone using this profile can see them. No account or cloud backup. Clearing site data removes your history.</p><p>On iPhone, open in Safari and use Share → Add to Home Screen. On Android, open in Chrome and use Install app or Add to Home screen. Install before entering data, since the home screen may have separate storage.</p><p>For adult recreational climbers. This self-assessment is a planning aid. Recovery estimates are suggestions. Seek qualified instruction before unfamiliar exercises.</p>'+btn('erase','Clear local data','outline'))
+ case 'privacy':return show('Privacy & installation','<p>Plans and notes stay in this browser profile. Optional sync stores provider tokens and recent activity summaries in your private Worker. Anyone using this profile can see your data. No automatic plan backup. Clearing site data removes your history.</p><p>On iPhone, open in Safari and use Share → Add to Home Screen. On Android, open in Chrome and use Install app or Add to Home screen. Install before entering data, since the home screen may have separate storage.</p><p>For adult recreational climbers. This self-assessment is a planning aid. Recovery estimates are suggestions. Seek qualified instruction before unfamiliar exercises.</p>'+btn('erase','Clear local data','outline'))
  case 'erase':return show('Erase all local training data?',btn('reset','Erase and return to sample','primary'))
- case 'reset':localStorage.removeItem(draftKey);localStorage.removeItem(key);location.reload();return
+ case 'reset':localStorage.removeItem(syncKey);localStorage.removeItem(draftKey);localStorage.removeItem(key);location.reload();return
  }
  render()
  if(a==='today'&&view==='Agenda')$('.today')?.scrollIntoView({block:'center'})
@@ -272,7 +278,7 @@ document.ondragover=e=>{if(e.target.closest('.cell'))e.preventDefault()}
 document.ondrop=e=>{
  e.preventDefault()
  const day=e.target.closest('.cell')?.dataset.day,s=data.items.find(t=>t.id===e.dataTransfer.getData('application/crux'))
- if(day&&s){editing={...s,day};if(conflicts(data.items,editing).length&&!editing.sections)edit();else commit(editing)}
+ if(page!=='Logbook'&&day&&s){editing={...s,day};if(conflicts(data.items,editing).length&&!editing.sections)edit();else commit(editing)}
 }
 
 const uid=()=>crypto.randomUUID()
@@ -296,8 +302,26 @@ function stash(kind,item){
  const list=library()[kind],key=JSON.stringify(item)
  if(!list.some(t=>JSON.stringify(t)===key))list.unshift(clone(item))
 }
+function guidedBlocks(s){
+ const parts=[]
+ for(const [i,text] of s.blocks.entries()){
+  const warm=i===0&&text.startsWith('Warm up')
+  const cool=/^Cool down|^Finish with/.test(text)
+  const section=warm?'Warm-up':cool?'Cool-down':'Main'
+  const e={name:'Step '+(i+1),description:text,unit:'',value:'',recovery:0}
+  const repeat=text.match(/^(\d+) sets of (\d+) repeats · (\d+) s on \/ (\d+) s off/)
+  const hang=text.match(/^(\d+) × (\d+) s · Rest (\d+) min/)
+  const minutes=text.match(/^Warm up (?:for |· )(\d+)/)
+  if(repeat)Object.assign(e,{name:'Repeaters',unit:'Time',sets:+repeat[1],reps:+repeat[2],value:+repeat[3],repRest:+repeat[4],recovery:180})
+  else if(hang)Object.assign(e,{name:'Hangs',unit:'Time',sets:+hang[1],reps:1,value:+hang[2],repRest:0,recovery:60*hang[3]})
+  else if(minutes)Object.assign(e,{name:'Warm-up',unit:'Time',sets:1,reps:1,value:60*minutes[1],repRest:0})
+  if(parts.at(-1)?.name!==section)parts.push({name:section,exercises:[]})
+  parts.at(-1).exercises.push(e)
+ }
+ return parts
+}
 function baseSession(s){
- const sections=s.sections||[{name:'Main',exercises:s.blocks.map((text,i)=>({name:'Exercise '+(i+1),description:text,unit:'',value:'',recovery:0}))}]
+ const sections=s.sections||guidedBlocks(s)
  return clone({name:s.name,kind:s.kind||'Session',minutes:s.minutes,rest:s.rest,venue:s.venue,sections})
 }
 function remember(s){
@@ -413,7 +437,7 @@ function disconnectHR(){
  if($('#pulse'))$('#pulse').textContent=''
 }
 function onPulse(event){
- if(!monitor||monitor.signal!==event.target||!modal.open||!$('#modRun'))return
+ if(!monitor||monitor.signal!==event.target||!modal.open||!$('#player'))return
  const raw=event.target.value
  if(!raw?.byteLength)return
  const wide=raw.getUint8(0)&1
@@ -472,7 +496,7 @@ modal.addEventListener('close',disconnectHR)
 let recording
 const linkOut=(url,label)=>'<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+label+' ↗</a>'
 function deviceMenu(){
- show('Watch & Strava','<p>Start a session and select Connect heart rate for compatible Bluetooth watches and browsers. For file transfers, use the options below. Crux has no direct cloud account sync.</p>'+
+ show('Watch & Strava',named('cloud','Automatic sync','primary')+'<p>Start a session and select Connect heart rate for compatible Bluetooth watches and browsers. For file transfers, use the options below. Use Automatic sync to pair a private backend.</p>'+
  '<article><h3>Import a recorded activity</h3><p>Choose an unzipped FIT, TCX or timestamped GPX file. Only the time, duration and available heart rate and calorie summaries are kept. GPS tracks stay out of your log.</p>'+
  '<label>Recorded with<select id="provider"><option>Garmin</option><option>Suunto</option><option>Strava</option></select></label><label>Activity file<input id="recording" type="file" accept=".fit,.tcx,.gpx"></label></article>'+
  '<article><h3>Garmin</h3><p>Export the original recording from Garmin Connect. To take a plan to a compatible watch, open a session and download its workout FIT. Model support varies.</p>'+linkOut('https://support.strava.com/en-us/articles/15401903-garmin-and-strava','Garmin → Strava setup')+'</article>'+
@@ -515,14 +539,14 @@ async function loadRecording(input){
    '<label>Link to session<select name="match"><option value="">New log entry</option>'+matches.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('')+'</select></label>'+
    field('name','Name for a new entry',provider+' activity','text','maxlength="90"')+
    field('day','Date for a new entry',recording.day,'date')+
-   '<p>If the date falls outside this plan, switch plans or correct the date first.</p>','Save to logbook'))
+   '<p>Recordings without a match go to the completed calendar.</p>','Save to logbook'))
  }catch{input.value='';toast('Choose a valid single activity FIT, TCX or timed GPX up to 25 MB.')}
 }
 function logRecording(v){
  const match=data.items.find(s=>s.id===v.match)
  const s=match?clone(match):{day:v.day,name:v.name,minutes:Math.max(1,Math.round(recording.seconds/60)),type:'climb',id:uid(),venue:recording.provider,blocks:['Recorded activity'],notes:'',rest:1}
- if(custom()&&!phaseAt(data.p,s.day))return toast('Choose a date in this plan or switch plans.')
- s.recording=recording;s.done=true
+ if(!match)s.unplanned=true
+ s.recording=recording;s.done=true;s.actualMinutes=Math.max(1,Math.round(recording.seconds/60));s.completedOn=match?recording.day:v.day
  page='Logbook';commit(s)
 }
 function exportWatch(){
@@ -551,10 +575,10 @@ function planSave(){
  const {edit,duplicate,...p}=planDraft
  if(!p.title.trim()||p.phases.some(b=>!b.name.trim()))return toast('Name the plan and all blocks.')
  if(edit){
-  if(data.items.some(s=>!phaseAt(p,s.day)))return toast('Move sessions inside the new dates before shortening the plan.')
+  if(data.items.some(s=>!s.unplanned&&!phaseAt(p,s.day)))return toast('Move sessions inside the new dates before shortening the plan.')
   data.p=p;cursor=p.start;modal.close();save()
  }else{
-  const items=duplicate?data.items.map(s=>occurrence(s,add(p.start,gap(data.p.start,s.day)))).filter(t=>phaseAt(p,t.day)):[]
+  const items=duplicate?data.items.filter(s=>!s.unplanned).map(s=>occurrence(s,add(p.start,gap(data.p.start,s.day)))).filter(t=>phaseAt(p,t.day)):[]
   switchPlan({p,items})
  }
 }
@@ -567,7 +591,7 @@ function summaryOf(t){
 }
 function picker(kind,where){
  const list=library()[kind]
- show('Saved '+kind,'<p>Select a copy to customise.</p>'+list.map((t,i)=>named('pick:'+kind+':'+where+':'+i,'<b>'+esc(t.name)+'</b><span>'+esc(summaryOf(t))+'</span>','pick')).join('')+(list.length?'':'<p>No saved '+kind+' yet.</p>')+named(where==='day'?'backDay':'compose','Back'))
+ show('Saved '+kind,'<p>Select a copy to customise.</p>'+list.map((t,i)=>named('pick:'+kind+':'+where+':'+i,'<b>'+esc(t.name)+'</b><span>'+esc(summaryOf(t))+'</span>','pick')).join('')+(list.length?'':'<p>No saved '+kind+' yet.</p>')+named(where==='day'?(page==='Logbook'?'pastDay':'backDay'):'compose','Back'))
 }
 function dayTools(){
  const phase=phaseAt(data.p,selectedDay)
@@ -577,6 +601,7 @@ function startBuild(t,existing=false){
  composer=t?baseSession(t):{kind:'Session',name:'',minutes:60,rest:1,venue:'Gym',sections:['Warm-up','Main','Cool-down'].map(name=>({name,exercises:[]}))}
  composer.day=selectedDay||cursor
  if(existing)composer.original=t
+ composer.unplanned=!!t?.unplanned||(!existing&&page==='Logbook')
 }
 const exerciseBlank=()=>({name:'',description:'',sets:1,reps:1,repRest:0,unit:'Weight',value:'',recovery:90})
 function intensity(e,i){
@@ -599,12 +624,12 @@ function compose(){
  const s=composer
  show((s.original?'Edit ':'Build ')+s.kind.toLowerCase(),form('modBuild',
  field('title',s.kind+' name',s.name,'text','maxlength="90" placeholder="Finger strength"')+
- field('day','Calendar date',s.day,'date',custom()?'min="'+data.p.start+'" max="'+finish()+'"':'')+
+ field('day',s.unplanned?'Completed on':'Calendar date',s.day,'date',s.unplanned?'max="'+today+'"':custom()?'min="'+data.p.start+'" max="'+finish()+'"':'')+
  '<div class="pair">'+numberField('minutes','Minutes',s.minutes,1,1440)+numberField('rest','Full rest days',s.rest,0,30)+'</div>'+field('venue','Location',s.venue)+
  '<p>Rename or reorder any section. Empty sections are skipped.</p>'+
  s.sections.map((b,i)=>'<section id="part'+i+'" class="part"><div class="row"><small>Section '+(i+1)+'</small>'+arrows('part',i)+'</div>'+field('part'+i,'Section name',b.name,'text','maxlength="75"')+b.exercises.map((e,j)=>exerciseEditor(e,i,j)).join('')+'<div class="tools">'+named('exercise:'+i,'＋ Exercise')+named('which:exercises:'+i,'Reuse exercise','link')+'</div></section>').join('')+
  '<div class="tools">'+named('section','＋ Section')+named('which:sections:all','Reuse section','link')+'</div><p>Saving adds reusable copies to your library. Future edits leave other dates unchanged.</p>'+(!s.original?named('only','Save to library only'):''),
- s.original?'Save changes':'Save & schedule'))
+ s.unplanned?'Review completed session':s.original?'Save changes':'Save & schedule'))
  modal.classList.add('builder')
 }
 function collectBuild(){
@@ -632,7 +657,8 @@ function saveBuild(only=false){
  remember(s)
  if(only){modal.close();save();toast('Saved in your library.');return}
  const item=occurrence(s,s.day)
- if(s.original)Object.assign(item,{id:s.original.id,notes:s.original.notes,optional:s.original.optional,recording:s.original.recording,pulse:s.original.pulse,done:s.original.done})
+ if(s.original)Object.assign(item,{completedOn:s.original.completedOn,actualMinutes:s.original.actualMinutes,id:s.original.id,notes:s.original.notes,optional:s.original.optional,recording:s.original.recording,pulse:s.original.pulse,done:s.original.done})
+ if(s.unplanned){editing={...item,unplanned:true,completedOn:s.day,results:s.original?.results};return register()}
  page='Calendar';commit(item)
 }
 
@@ -685,34 +711,155 @@ function previewRepeat(){
   repeatDraft=copies
  }catch(err){$('#repeatPreview').textContent=err.message}
 }
-function runSession(){
- const s=editing,all=flat(baseSession(s)),e=all[runStep],r=s.results?.[runStep]||{}
- show(esc(s.name),form('modRun',hrTools()+
- '<small>'+esc(e.section)+' · '+(runStep+1)+' of '+all.length+'</small><progress max="'+all.length+'" value="'+(runStep+1)+'"></progress><h2>'+esc(e.name)+'</h2><p class="preserve">'+esc(e.description)+'</p><div class="target"><span>Target <b>'+esc(labelValue(e))+'</b></span><span>Recovery <b>'+esc(recoveryLabel(e))+'</b></span></div>'+
- (e.sets!=null?'<div class="pair">'+numberField('actualSets','Sets done',r.sets??e.sets)+numberField('actualReps','Reps per set',r.reps??e.reps)+'</div>':'')+
- '<label>What did you actually do?<input name="actual" value="'+esc(r.actual)+'" placeholder="Actual load, grade, time or uneven sets"></label>'+
- numberField('percent','Success (%) · 0 if skipped',r.percent??100,0,100,1)+
- '<label>Exercise comment<textarea name="comment">'+esc(r.comment)+'</textarea></label><label>Session notes<textarea name="notes">'+esc(s.notes)+'</textarea></label>'+
- '<div class="tools">'+(runStep?named('previous','Previous'):'')+named('pauseRun','Save & pause')+'</div>',runStep===all.length-1?'Finish '+(s.kind==='Test'?'test':'session'):'Save & next'))
+let tickHandle,deadline=0,liveStage='',round=1,rep=1,pausedMs=null
+const completedDay=s=>s.completedOn||s.day
+const exercises=s=>baseSession(s).sections.flatMap((b,i)=>b.exercises.map(e=>({...e,section:b.name,sectionNumber:i})))
+const calendarTabs=()=>'<div class="tools calendarTabs">'+btn('Calendar','Planned',page==='Calendar'?'active':'outline')+btn('Logbook','Completed',page==='Logbook'?'active':'outline')+'</div>'
+function completedCalendar(done){
+ return calendarTabs()+'<section class="panel journal"><div class="row"><h2>Completed sessions</h2>'+named('devices','Watch & Strava')+'</div><p>'+done.length+' recorded in this plan · '+done.reduce((a,t)=>a+(t.actualMinutes??t.minutes),0)+' min including estimates</p><div class="tools">'+named('unplanned','＋ Add unplanned session','primary')+named('cloud','Automatic sync')+'</div></section>'+calendar()+
+ '<section class="panel"><h2>Session history</h2>'+done.slice().sort((a,b)=>completedDay(b).localeCompare(completedDay(a))).map(s=>'<article>'+lineDate(completedDay(s))+session(s)+activityLine(s.recording)+'<p>'+esc(s.notes)+'</p></article>').join('')+'</section>'
 }
-function runSave(action){
- const f=$('#modRun')
- if(!f.reportValidity())return
- const s=editing,{actual,percent,comment,notes,actualSets,actualReps}=dataOf(f)
- s.notes=notes
- s.results??=[]
- s.results[runStep]={actual,percent:+percent,comment,...(actualSets!=null?{sets:+percent?+actualSets:0,reps:+percent?+actualReps:0}:{})}
- if(action==='next')runStep++
- if(action==='previous')runStep--
- s.done=runStep===flat(baseSession(s)).length
- if(s.done||action==='pauseRun')disconnectHR()
+function historyDay(day){
+ selectedDay=day
+ if(day>today)return toast('Choose today or a past day to log training.')
+ const planned=data.items.filter(s=>!s.unplanned&&s.day===day&&!s.done)
+ const done=data.items.filter(s=>s.done&&completedDay(s)===day)
+ show(lineDate(day),'<div class="tools">'+named('unplanned','＋ Add unplanned session','primary')+named('which:sessions:day','Reuse session')+named('which:tests:day','Reuse test')+'</div>'+
+ (planned.length?'<h3>Register a planned session</h3>'+planned.map(session).join(''):'')+
+ (done.length?'<h3>Completed</h3>'+done.map(session).join(''):''))
+}
+function comparison(e,index,editable=false){
+ const r=editing.results?.[index]||{}
+ const numbers=e.sets!=null
+ const actual=editable?
+ (numbers?numberField('sets'+index,'Sets',r.sets??e.sets,0)+numberField('reps'+index,'Reps per set',r.reps??e.reps,0):'')+
+ '<label>'+(e.unit==='Weight'?'Load (kg)':e.unit==='Time'?'Seconds per rep':e.unit==='French grade'?'Grade':'What you did')+'<input name="actual'+index+'" value="'+esc(r.actual??loadLabel(e))+'"></label>'+
+ numberField('percent'+index,'Success (%)',r.percent??100,0,100):
+ (editing.results?.[index]?'<b>'+esc(r.sets!=null?r.sets+' × '+r.reps+' reps':'')+'</b><p>'+esc(r.actual)+'</p><strong>'+esc(r.percent)+'%</strong><p>'+esc(r.comment)+'</p>':'<p>Not logged</p>')
+ return '<article class="compare"><small>'+esc(e.section)+'</small><h3>'+esc(e.name)+'</h3><div class="comparison"><div><strong>Planned</strong><p>'+esc(editing.unplanned?'Unplanned':labelValue(e))+'</p><p>'+esc(e.description)+'</p><p>'+esc(recoveryLabel(e))+'</p></div><div><strong>Actual</strong>'+actual+'</div></div>'+
+ (editable?'<label>Comment or substitution<textarea name="comment'+index+'">'+esc(r.comment)+'</textarea></label>':'')+'</article>'
+}
+function logFields(){
+ return field('completedOn','Completed on',editing.completedOn||(editing.day>today?today:editing.day),'date','max="'+today+'"')+
+ numberField('actualMinutes','Actual duration (min)',editing.actualMinutes??editing.minutes,1,1440)+
+ '<label>Session notes<textarea name="notes">'+esc(editing.notes)+'</textarea></label>'+matchPicker(editing)
+}
+function register(){
+ show('Register as done',form('register','<h3>'+esc(editing.name)+'</h3>'+logFields()+'<p>Correct each target and enter 0% for skipped work.</p>'+exercises(editing).map((e,i)=>comparison(e,i,true)).join(''),'Save completed session'))
+}
+function setResult(i,v){
+ const present=v['sets'+i]!=null,percent=+v['percent'+i]
+ editing.results??=[]
+ editing.results[i]={actual:percent?v['actual'+i]:'Skipped',percent,comment:v['comment'+i],...(present?{sets:percent?+v['sets'+i]:0,reps:percent?+v['reps'+i]:0}:{})}
+}
+function recordDone(v){
+ const s=editing
+ if($('#register'))exercises(s).forEach((_,i)=>setResult(i,v))
+ s.completedOn=v.completedOn;s.actualMinutes=+v.actualMinutes;s.notes=v.notes
+ s.done=true;delete s.progress;delete s.playback
+ if(v.recording)s.noSync=v.recording==='none'
+ if(v.recording==='none')delete s.recording
+ else if(v.recording&&v.recording!=='keep')s.recording=cloudRows.find(r=>r.id===v.recording)
+ attachMatches(s)
+ if(s.unplanned){s.day=s.completedOn;remember(s)}
+ stopClock();disconnectHR()
+ page='Logbook';commit(s)
+}
+function stopClock(){clearInterval(tickHandle);deadline=0;pausedMs=null}
+function persistPlay(){
+ const s=editing
  s.progress=runStep
- data.items[data.items.findIndex(t=>t.id===s.id)]=clone(s)
- save()
- if(s.done){modal.close();page='Logbook';render();toast('Completed · '+sumResults(s)+' average success')}
- else if(action==='pauseRun')modal.close()
- else runSession()
+ s.playback={stage:liveStage,round,rep,remaining:pausedMs??(deadline?Math.max(1,deadline-Date.now()):null)}
+ const i=data.items.findIndex(t=>t.id===s.id)
+ if(i>=0)data.items[i]=clone(s)
+ try{localStorage.setItem(key,JSON.stringify(data))}catch{toast('Storage full. This step may be lost on reload.')}
 }
+function startPlay(){
+ if(editing.done)return register()
+ const state=editing.playback
+ runStep=editing.progress||0;round=state?.round||1;rep=state?.rep||1
+ editing.completedOn??=iso(new Date())
+ player(state?.stage||'section',state?.remaining)
+}
+function player(stage,remaining){
+ stopClock()
+ liveStage=stage
+ const all=exercises(editing),e=all[runStep],last=runStep===all.length-1
+ const title=esc(editing.name)
+ const timed=e.unit==='Time'&&+e.value>0
+ const isRest=stage==='repRest'||stage==='setRest'
+ const duration=isRest?(stage==='repRest'?e.repRest:e.recovery):stage==='work'&&timed?e.value:0
+ const heading='<small>'+esc(e.section)+' · Exercise '+(runStep+1)+' of '+all.length+'</small><progress max="'+all.length+'" value="'+(runStep+1)+'"></progress>'
+ const plan='<h2>'+esc(e.name)+'</h2><p class="preserve">'+esc(e.description)+'</p><b>'+esc(labelValue(e))+'</b><p>'+esc(recoveryLabel(e))+'</p>'
+ const position='<div class="comparison"><div><strong>Planned</strong>'+esc(labelValue(e))+'</div><div><strong>Current</strong>Set '+round+' / '+(e.sets||1)+(timed||e.repRest?' · Rep '+rep+' / '+(e.reps||1):'')+'</div></div>'
+ let body
+ if(stage==='section')body='<h2>'+esc(e.section)+'</h2><p>'+all.filter(x=>x.sectionNumber===e.sectionNumber).map(x=>esc(x.name)).join(' · ')+'</p>'+named('beginSection','Start section','primary')
+ if(stage==='ready')body=plan+named('beginExercise','Start exercise','primary')
+ if(stage==='work'||isRest){
+  body=plan+position+'<div class="clockface"><small>'+(isRest?'Recovery':'Work')+'</small>'+
+   (duration?'<strong id="remainingTime"></strong><div class="tools">'+named('pauseTime',remaining?'Resume':'Pause')+named('advance',isRest?'Skip recovery':'Finish early')+'</div>':named('advance',e.recovery||e.repRest?'Start recovery':'Finish effort','primary'))+'</div>'+named('stopExercise','End exercise & log','link')
+ }
+ if(stage==='result'){
+  body=form('modRun',comparison(e,runStep,true)+(last?logFields():'<label>Session notes<textarea name="notes">'+esc(editing.notes)+'</textarea></label>'),last?'Finish session':'Save & next')
+ }
+ show(title,'<div id="player">'+heading+body+'<div class="tools">'+named('pauseRun','Save & pause')+(stage==='ready'?named('skipExercise','Skip exercise'):'')+'</div>'+hrTools()+'</div>')
+ if(duration){
+  const update=()=>{
+   const out=$('#remainingTime')
+   if(!out||!modal.open){stopClock();return}
+   const ms=pausedMs??deadline-Date.now()
+   if(ms<=0)return advance()
+   const sec=Math.ceil(ms/1000)
+   out.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')
+  }
+  deadline=Date.now()+duration*1000
+  pausedMs=remaining??null
+  tickHandle=setInterval(update,100);update()
+ }
+ persistPlay()
+}
+function advance(){
+ const e=exercises(editing)[runStep]
+ if(liveStage==='work'){
+  const single=e.unit==='Time'||e.repRest>0
+  if(single&&rep<(e.reps||1)){
+   if(e.repRest)return player('repRest')
+   rep++;return player('work')
+  }
+  if(e.recovery)return player('setRest')
+ }
+ if(liveStage==='repRest'){rep++;return player('work')}
+ if(round<(e.sets||1)){round++;rep=1;return player('work')}
+ player('result')
+}
+function pauseTime(){
+ if(pausedMs!=null){deadline=Date.now()+pausedMs;pausedMs=null}
+ else pausedMs=Math.max(1,deadline-Date.now())
+ $('[data-act="mod:pauseTime"]').textContent=pausedMs?'Resume':'Pause'
+ persistPlay()
+}
+function pausePlay(){
+ if($('#modRun')&&$('#modRun').checkValidity()){
+  const v=dataOf($('#modRun'));setResult(runStep,v);editing.notes=v.notes
+  if(v.completedOn){editing.completedOn=v.completedOn;editing.actualMinutes=+v.actualMinutes}
+ }
+ persistPlay();stopClock();modal.close();disconnectHR();render()
+}
+function playerSave(v){
+ setResult(runStep,v);editing.notes=v.notes
+ const all=exercises(editing)
+ if(runStep===all.length-1)return recordDone(v)
+ const boundary=all[runStep].sectionNumber!==all[runStep+1].sectionNumber
+ runStep++;round=rep=1
+ player(boundary?'section':'ready')
+}
+modal.addEventListener('cancel',e=>{if($('#player')){e.preventDefault();pausePlay()}})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&modal.open&&$('#player')){
+  if(deadline&&pausedMs==null)pauseTime()
+  else persistPlay()
+ }
+})
 function moduleClick(action,a,b,c){
  const i=+a
  if($('#modBuild'))collectBuild()
@@ -783,10 +930,122 @@ function moduleClick(action,a,b,c){
  case 'copy':clipboard=baseSession(editing);modal.close();page='Calendar';render();return toast('Select another date and tap Paste.')
  case 'paste':return commit(occurrence(clipboard,selectedDay))
  case 'repeat':sourceSession={...baseSession(editing),day:editing.day};return repeatUI()
- case 'run':runStep=editing.done?0:editing.progress||0;return runSession()
- case 'previous':case 'pauseRun':return runSave(action)
+ case 'run':return startPlay()
+ case 'register':return register()
+ case 'beginSection':return player('ready')
+ case 'beginExercise':return player('work')
+ case 'pauseTime':return pauseTime()
+ case 'advance':return advance()
+ case 'stopExercise':return player('result')
+ case 'skipExercise':player('result');$('#modRun').elements.namedItem('percent'+runStep).value=0;return
+ case 'pauseRun':return pausePlay()
+ case 'unplanned':if(!modal.open)selectedDay=today;startBuild();return compose()
+ case 'pastDay':return historyDay(selectedDay)
+ case 'cloud':cloudPanel();return syncNow()
+ case 'refreshCloud':return syncNow(true)
+ case 'link':case 'unlink':return providerAction(a,action==='unlink')
+ case 'forgetCloud':localStorage.removeItem(syncKey);connection=null;syncStatus=null;cloudRows=[];return cloudPanel()
+ case 'cloudLog':return chooseRecording(i)
  }
 }
+
+const syncKey='crux.sync.1'
+let connection=JSON.parse(localStorage.getItem(syncKey)||'null'),cloudRows=[],syncStatus=null,syncError='',syncBusy=false
+const providerNames=['Garmin','Suunto','Strava']
+function cleanRow(n,r){
+ const start=Date.parse(r.start)
+ if(!Number.isFinite(start)||typeof r.id!=='string'||!Number.isFinite(r.seconds)||r.seconds<1||r.seconds>604800)return
+ return {...activitySummary(start,r.seconds,r.bpm,null),provider:n,id:r.id.slice(0,100),sport:String(r.sport||'Workout').slice(0,80)}
+}
+function candidates(s,day=completedDay(s)){
+ const used=new Set(plans().flatMap(p=>p.items.filter(t=>t.id!==s.id).map(t=>t.recording?.start)))
+ return cloudRows.filter(r=>r.day===day&&!used.has(r.start))
+}
+function matchPicker(s,day=completedDay(s)){
+ const options=candidates(s,day)
+ if(!s.recording&&!options.length)return '<div id="matches"><p>No matching watch recordings on this date.</p></div>'
+ return '<div id="matches"><label>Watch recording<select name="recording">'+(s.recording?'<option value="keep">Keep '+esc(s.recording.provider)+' recording</option>':'<option value="">Match automatically</option>')+
+ options.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.provider+' · '+r.sport)+' · '+new Date(r.start).toLocaleTimeString()+' · '+Math.round(r.seconds/60)+' min</option>').join('')+'<option value="none">No recording</option></select></label></div>'
+}
+function attachMatches(s){
+ if(!s.done||s.recording||s.noSync)return false
+ const day=completedDay(s)
+ if(data.items.some(t=>t.id!==s.id&&completedDay(t)===day))return false
+ const choices=candidates(s).filter(r=>/climb|boulder|escalad|arrampic/i.test(r.sport)&&Math.abs(r.seconds/60-(s.actualMinutes||s.minutes))<=Math.max(15,(s.actualMinutes||s.minutes)*0.4))
+ if(choices.length!==1)return false
+ s.recording=choices[0];return true
+}
+async function requestSync(path,method='GET',config=connection){
+ const response=await fetch(config.url+path,{method,headers:{Authorization:'Bearer '+config.code},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(25000)})
+ if(!response.ok)throw Error('Sync unavailable. Check your private URL, pairing key and provider settings.')
+ return response.json()
+}
+async function syncNow(refresh=false){
+ if(!connection||syncBusy||!navigator.onLine)return
+ const config=connection
+ syncBusy=true
+ try{
+  if(refresh)await requestSync('/refresh','POST')
+  const info=await requestSync('/status')
+  if(connection!==config)return
+  const rows=[]
+  for(const name of providerNames){
+   for(const raw of info.providers[name].items.slice(0,50)){
+    const row=cleanRow(name,raw)
+    if(row&&!rows.some(t=>Math.abs(Date.parse(t.start)-Date.parse(row.start))<90000&&Math.abs(t.seconds-row.seconds)<180))rows.push(row)
+   }
+  }
+  cloudRows=rows.sort((a,b)=>b.start.localeCompare(a.start));syncStatus=info;syncError=''
+  if(!modal.open&&data.items.map(s=>attachMatches(s)).some(Boolean))save()
+ }catch{syncError='Could not reach sync. Check your connection and pairing details.'}
+ finally{syncBusy=false;if(modal.open&&$('#cloudPanel'))cloudPanel()}
+}
+function cloudPanel(){
+ if(!connection)return show('Automatic sync',form('pairSync','<p>Link your private Crux service. Only enter the pairing key for your own Worker. Never enter a provider password here.</p>'+
+ field('url','Worker URL','','url','placeholder="https://crux-sync.example.workers.dev"')+
+ field('code','Private pairing key','','password','minlength="32" autocomplete="off"')+
+ '<p>'+linkOut('https://github.com/GEOgelmetti/Climb-training/blob/main/SYNC.md','Step-by-step setup')+'</p>','Pair this device'))
+ show('Automatic sync','<div id="cloudPanel"><p>Recent recordings refresh in the background. A single climbing recording on a single-session day with similar duration links automatically after completion. For other matches choose a recording when you log.</p>'+
+ '<p>'+esc(syncError)+'</p>'+providerNames.map(name=>{
+ const status=syncStatus?.providers[name]
+ return '<article><b>'+name+'</b><p>'+(!status?'Checking…':!status.ready?'Needs setup':status.connected?status.error?esc(status.error):status.updated?'Last updated '+new Date(status.updated).toLocaleString():'Waiting for first import':'Ready to connect')+'</p>'+
+ (status?.ready?named((status.connected?'unlink:':'link:')+name,status.connected?'Disconnect':'Connect '+name):'')+'</article>'
+ }).join('')+(syncStatus?.webhookError?'<p>Check your Strava webhook registration.</p>':'')+
+ '<div class="tools">'+named('refreshCloud','Refresh now')+named('forgetCloud','Unpair device')+'</div><p>Unpairing removes this device’s key. Disconnect providers separately to stop background imports. Saved log entries stay local.</p>'+
+ '<h3>Recent recordings</h3>'+cloudRows.map((r,i)=>'<article><b>'+esc(r.sport)+'</b>'+activityLine(r)+named('cloudLog:'+i,'Choose session')+'</article>').join('')+'</div>')
+}
+async function pairSync(v){
+ try{
+ const u=new URL(v.url)
+ if(u.protocol!=='https:'||!u.hostname.endsWith('.workers.dev')||u.username||u.password||u.pathname!=='/')throw Error()
+ const config={url:u.origin,code:v.code.trim()}
+ const info=await requestSync('/status','GET',config)
+ if(!info.providers)throw Error()
+ localStorage.setItem(syncKey,JSON.stringify(config));connection=config;await syncNow();cloudPanel()
+ }catch{toast('Check your workers.dev address and private pairing key.')}
+}
+async function providerAction(name,disconnect){
+ try{
+  const result=await requestSync((disconnect?'/disconnect/':'/connect/')+name,'POST')
+  if(result.url){
+   const u=new URL(result.url)
+   if(!['https://www.strava.com','https://cloudapi-oauth.suunto.com'].includes(u.origin))throw Error()
+   location.assign(u.href);return
+  }
+  await syncNow()
+ }catch{toast('Provider unavailable. Check the setup guide.')}
+}
+function chooseRecording(i){
+ recording=cloudRows[i]
+ if(plans().some(plan=>plan.items.some(s=>s.recording?.start===recording.start)))return toast('Already attached to a session.')
+ const matches=data.items.filter(s=>completedDay(s)===recording.day&&!s.recording)
+ show('Link recording',form('activity',activityLine(recording)+'<label>Session<select name="match"><option value="">New completed entry</option>'+matches.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('')+'</select></label>'+field('name','Name for new entry',recording.sport)+field('day','Date for new entry',recording.day,'date'),'Register recording'))
+}
+if(location.hash==='#sync'){history.replaceState(null,'',location.pathname);cloudPanel()}
+if(connection)syncNow()
+setInterval(()=>{if(!document.hidden)syncNow()},300000)
+window.addEventListener('online',()=>syncNow())
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()})
 
 render()
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js')

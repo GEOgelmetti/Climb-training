@@ -4,3 +4,10 @@ Crux.html
 *.epub
 node_modules/
 .env*
+.wrangler/
+.dev.vars*
+*.secret
+*pairing*.html
+*.fit
+*.tcx
+*.gpx

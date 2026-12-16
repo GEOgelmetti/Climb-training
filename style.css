@@ -53,3 +53,29 @@ dialog{width:min(510px,96%);padding:26px;border:0;border-radius:20px;color:inher
 #modRepeat h3{margin-top:22px;border-top:1px solid var(--rule);padding-top:16px;margin-bottom:0}
 #modRepeat #progressHelp{margin-top:0}
 #modRepeat .scroll{overflow-wrap:anywhere}
+
+.calendarTabs{display:inline-flex;margin:22px 0 0;padding:4px;background:#e6ebe6;border-radius:12px}
+.calendarTabs button{border:0;background:transparent;color:#4f625b;min-width:110px}
+.calendarTabs .active{background:#194e41;color:white}
+.calendarTabs+.hero,.journal{margin-top:16px}
+.journal .tools{margin-bottom:0}
+.compare h3{margin:6px 0 12px}
+.comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+.comparison>div{background:#f1f3ef;padding:14px;border-radius:12px;overflow-wrap:anywhere}
+.comparison>div+div{background:#e5f3ed}
+.comparison strong{display:block;color:#175741;margin-bottom:8px}
+.comparison p{white-space:pre-wrap}
+.comparison label{margin:8px 0}
+.comparison input{padding:9px}
+.clockface{text-align:center;background:#173f39;color:white;padding:22px 12px;margin:14px 0;border-radius:15px}
+.clockface strong{display:block;font-size:clamp(48px,12vw,76px);font-variant-numeric:tabular-nums;line-height:1.35}
+.clockface .tools{justify-content:center;margin:10px 0 0}
+.clockface button{color:#193d35}
+.clockface .primary{color:white;margin:auto}
+#player>progress{width:100%;margin:12px 0 18px}
+#player .primary{min-height:48px}
+#player .link{min-height:42px}
+#cloudPanel article button{margin-top:10px}
+@media(max-width:500px){.comparison>div{padding:10px}.comparison{gap:5px}.calendarTabs{display:flex}.calendarTabs button{flex:1}.journal .row{flex-wrap:wrap}.journal .tools button{flex-grow:1}}
+
+.planline{position:relative;z-index:1;margin-bottom:0}.planline button{padding:7px 0}.calendarTabs{margin-top:8px}
