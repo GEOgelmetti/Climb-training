@@ -1,5 +1,7 @@
 # Automatic sync for Crux
 
+**For a group of friends, follow the [multi-user Strava guide](STRAVA.md) instead.** The private pairing key described below is for one owner only.
+
 Your plans, actual exercise results and comments stay in your browser. The optional online service fetches recent activity summaries even when Crux is closed. One service is for one person. Friends can import your plan without access to your accounts.
 
 **Do not send a pairing key or provider secret in chat, add it to GitHub, or include it in a shared plan.** Use a password manager. The Worker address is public. The pairing key gives access to all summaries and settings for that Worker.

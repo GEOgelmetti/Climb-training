@@ -2,7 +2,9 @@ import {readPlan,restorePlan,sharePlan,activitySummary,watchWorkout,readActivity
 const $=s=>document.querySelector(s), modal=$('dialog'),today=iso(new Date()),monday=s=>add(s,-((date(s).getDay()+6)%7))
 const fmt=(s,o={month:'short',day:'numeric'})=>date(s).toLocaleDateString('en-US',o)
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const draftKey='crux.assessment.2',key='crux.planner.1',demo={goal:'Bouldering',level:'Regular',board:'Kilter Board',angle:25,hang:true,ready:true,fingers:{mass:70,delta:0,grip:'Open hand',edge:22,support:'Body weight',seconds:10,reserve:3,reps:5,repeatSetup:'Feet supported on the floor'},boulder:true,rope:false,band:true,start:add(monday(today),-28),months:3,days:3,extras:1,grade:'V3'}
+const shared=window.cruxAccount
+const prefix=shared?'crux.'+shared.profile+'.':''
+const draftKey=prefix+'crux.assessment.2',key=prefix+'crux.planner.1',demo={goal:'Bouldering',level:'Regular',board:'Kilter Board',angle:25,hang:true,ready:true,fingers:{mass:70,delta:0,grip:'Open hand',edge:22,support:'Body weight',seconds:10,reserve:3,reps:5,repeatSetup:'Feet supported on the floor'},boulder:true,rope:false,band:true,start:add(monday(today),-28),months:3,days:3,extras:1,grade:'V3'}
 demo.tests=tests(demo).map((t,i)=>({...t,score:[4,4][i]}))
 let data=JSON.parse(localStorage.getItem(key)||'null')||{p:demo,items:generate(demo),sample:true}
 let cursor=data.items.find(s=>s.results&&!s.done)?.day||(data.p.phases&&!phaseAt(data.p,today)?data.p.start:today),page='Calendar',view=matchMedia('(max-width:740px)').matches?'Agenda':'Month',draft,editing,timer
@@ -12,7 +14,12 @@ const btn=(a,t,c='',extra='')=>`<button type="button" class="${c}" data-act="${a
 const types={custom:'Session',test:'Test',climb:'Climbing',technique:'Mixed',board:'Board',hang:'Hangboard',strength:'Off wall',mobility:'Recovery'}
 const rest=s=>s.rest+' rest day'+(s.rest===1?'':'s')
 const warning=s=>conflicts(data.items,s).length?'⚠ ':''
-function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{toast('Storage unavailable. Changes last only until reload.')}render()}
+function serializePlan(value){
+ // In the shared app, resolve each link from the signed-in feed instead of caching remote metrics.
+ return JSON.stringify(value,shared?(_,v)=>v?.recording?.id?.startsWith('Strava-')?
+  {...v,feedLink:v.recording.id,recording:undefined}:v:undefined)
+}
+function save(){try{localStorage.setItem(key,serializePlan(data))}catch{toast('Storage unavailable. Changes last only until reload.')}render()}
 function toast(t){(modal.open?modal:document.body).append($("#toast"));clearTimeout(timer);$('#toast').textContent=t;timer=setTimeout(()=>$('#toast').textContent='',4500)}
 function show(title,html){
  modal.classList.remove("builder");document.body.append($("#toast"));modal.innerHTML='<div class="row"><h2>'+title+'</h2>'+btn('close','×','close','aria-label="Close"')+'</div>'+html
@@ -32,7 +39,8 @@ function render(){
  completedCalendar(done)
  $('main').insertAdjacentHTML('afterbegin','<div class="planline">'+named('plans','My plans ▾','link')+'<span>'+esc(sample?'Sample plan':labelPlan(p))+'</span>'+named('newPlan','＋ New plan','link')+'</div>')
  if(localStorage.getItem(draftKey))$('main').insertAdjacentHTML('afterbegin','<div class="row pending"><b>Assessment saved</b>'+btn('resume','Continue test','outline')+btn('discard','Discard','link')+'</div>')
- $('main').insertAdjacentHTML('beforeend','<footer>Saved only in this browser · '+btn('privacy','Privacy & installation','link')+'</footer>')
+ if(shared)$('main').insertAdjacentHTML('afterbegin','<div class="row">'+named('cloud','Strava · '+esc(shared.athlete),'link')+named('logout','Sign out','link')+'</div>')
+ $('main').insertAdjacentHTML('beforeend','<footer>'+(shared?'Powered by Strava · ':'')+'Saved only in this browser · '+btn('privacy','Privacy & installation','link')+'</footer>')
 }
 function session(s){
  return btn('open:'+s.id,`<b>${s.done?'✓':icon(s.type)}${s.kind==='Test'?'Test · ':''}${esc(s.name)}</b><span>${s.done&&sumResults(s)?sumResults(s)+' · ':''}${warning(s)}${s.done?(s.actualMinutes??s.minutes):s.minutes}m · ${s.unplanned?'Unplanned':rest(s)}${s.optional?' · Optional':''}</span>`,'event '+s.type,'draggable="true"')
@@ -417,7 +425,7 @@ function receivePlan(v){
   const old=data
   const {library,archive=[],...current}=old
   const next={...plan,library,archive:current.sample&&!current.items.some(s=>s.done||s.sections)?archive:[current,...archive]}
-  try{localStorage.setItem(key,JSON.stringify(next))}catch{return toast('Storage full. Your existing plan is unchanged.')}
+  try{localStorage.setItem(key,serializePlan(next))}catch{return toast('Storage full. Your existing plan is unchanged.')}
   data=next;transfer=null;page='Calendar';cursor=plan.p.start
   modal.close();render();toast('Plan ready. Save any session to your library to reuse it.')
  }catch{toast('Check the plan name and start date.')}
@@ -852,7 +860,7 @@ function persistPlay(){
  s.playback={stage:liveStage,round,rep,remaining:pausedMs??(deadline?Math.max(1,deadline-Date.now()):null)}
  const i=data.items.findIndex(t=>t.id===s.id)
  if(i>=0)data.items[i]=clone(s)
- try{localStorage.setItem(key,JSON.stringify(data))}catch{toast('Storage full. This step may be lost on reload.')}
+ try{localStorage.setItem(key,serializePlan(data))}catch{toast('Storage full. This step may be lost on reload.')}
 }
 function startPlay(){
  if(editing.done)return register()
@@ -1033,6 +1041,9 @@ function moduleClick(action,a,b,c){
   drawReps(panel);panel.scrollIntoView({block:'nearest'});return}
  case 'pastDay':return historyDay(selectedDay)
  case 'cloud':cloudPanel();return syncNow()
+ case 'logout':return endShared(false)
+ case 'disconnectShared':return show('Disconnect Strava?','<p>Delete your server recordings and tokens, revoke Strava access and sign out on all devices? Local plans and training notes stay here.</p>'+named('deleteShared','Disconnect & delete sync data','danger')+named('cloud','Cancel'))
+ case 'deleteShared':return endShared(true)
  case 'refreshCloud':return syncNow(true)
  case 'link':case 'unlink':return providerAction(a,action==='unlink')
  case 'forgetCloud':localStorage.removeItem(syncKey);connection=null;syncStatus=null;cloudRows=[];return cloudPanel()
@@ -1040,9 +1051,28 @@ function moduleClick(action,a,b,c){
  }
 }
 
-const syncKey='crux.sync.1'
-let connection=JSON.parse(localStorage.getItem(syncKey)||'null'),cloudRows=[],syncStatus=null,syncError='',syncBusy=false
-const providerNames=['Garmin','Suunto','Strava']
+const syncKey=prefix+'crux.sync.1'
+let connection=shared?{url:'/api'}:JSON.parse(localStorage.getItem(syncKey)||'null'),cloudRows=[],syncStatus=null,syncError='',syncBusy=false
+const providerNames=shared?['Strava']:['Garmin','Suunto','Strava']
+function leaveShared(){
+ new BroadcastChannel('crux-auth').postMessage(null)
+ location.replace('/')
+}
+async function endShared(disconnect){
+ if(!shared)return
+ try{
+  const result=await requestSync(disconnect?'/disconnect':'/logout','POST')
+  if(disconnect){
+   for(const p of plans())for(const item of p.items){
+    if(item.recording?.id?.startsWith('Strava-'))delete item.recording
+    delete item.feedLink
+   }
+   save()
+   if(!result.revoked)alert('Sync data deleted. Please also revoke Crux in Strava settings → My Apps.')
+  }
+  leaveShared()
+ }catch{toast('Could not confirm sign-out. Reconnect and try again.')}
+}
 function cleanRow(n,r){
  const start=Date.parse(r.start)
  if(!Number.isFinite(start)||typeof r.id!=='string'||!Number.isFinite(r.seconds)||r.seconds<1||r.seconds>604800)return
@@ -1059,7 +1089,7 @@ function matchPicker(s,day=completedDay(s)){
  options.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.provider+' · '+r.sport)+' · '+new Date(r.start).toLocaleTimeString()+' · '+Math.round(r.seconds/60)+' min</option>').join('')+'<option value="none">No recording</option></select></label></div>'
 }
 function attachMatches(s){
- if(!s.done||s.recording||s.noSync)return false
+ if(!s.done||s.recording||s.feedLink||s.noSync)return false
  const day=completedDay(s)
  if(data.items.some(t=>t.id!==s.id&&completedDay(t)===day))return false
  const choices=candidates(s).filter(r=>/climb|boulder|escalad|arrampic/i.test(r.sport)&&Math.abs(r.seconds/60-(s.actualMinutes||s.minutes))<=Math.max(15,(s.actualMinutes||s.minutes)*0.4))
@@ -1067,7 +1097,9 @@ function attachMatches(s){
  s.recording=choices[0];return true
 }
 async function requestSync(path,method='GET',config=connection){
- const response=await fetch(config.url+path,{method,headers:{Authorization:'Bearer '+config.code},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(25000)})
+ const headers=shared?{'X-Crux-Profile':shared.profile}:{Authorization:'Bearer '+config.code}
+ const response=await fetch(config.url+path,{method,headers,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(25000)})
+ if(shared&&response.status===401){location.replace('/');throw Error('Sign in again')}
  if(!response.ok)throw Error('Sync unavailable. Check your private URL, pairing key and provider settings.')
  return response.json()
 }
@@ -1087,8 +1119,20 @@ async function syncNow(refresh=false){
    }
   }
   cloudRows=rows.sort((a,b)=>b.start.localeCompare(a.start));syncStatus=info;syncError=''
-  if(!modal.open&&data.items.map(s=>attachMatches(s)).some(Boolean))save()
- }catch{syncError='Could not reach sync. Check your connection and pairing details.'}
+  if(shared&&info.providers.Strava.updated){
+   for(const p of plans())for(const s of p.items){
+    const ref=s.feedLink||s.recording?.id
+    if(!ref?.startsWith('Strava-'))continue
+    s.recording=cloudRows.find(r=>r.id===ref)
+    delete s.feedLink
+   }
+  }
+  if(!modal.open||shared&&$('#cloudPanel')){
+   const changed=data.items.map(s=>attachMatches(s)).some(Boolean)
+   if(changed)save()
+   else if(shared)render()
+  }
+ }catch{syncError=shared?'Sync unavailable. Check your internet connection.':'Could not reach sync. Check your connection and pairing details.'}
  finally{syncBusy=false;if(modal.open&&$('#cloudPanel'))cloudPanel()}
 }
 function cloudPanel(){
@@ -1100,9 +1144,9 @@ function cloudPanel(){
  '<p>'+esc(syncError)+'</p>'+providerNames.map(name=>{
  const status=syncStatus?.providers[name]
  return '<article><b>'+name+'</b><p>'+(!status?'Checking…':!status.ready?'Needs setup':status.connected?status.error?esc(status.error):status.updated?'Last updated '+new Date(status.updated).toLocaleString():'Waiting for first import':'Ready to connect')+'</p>'+
- (status?.ready?named((status.connected?'unlink:':'link:')+name,status.connected?'Disconnect':'Connect '+name):'')+'</article>'
+ (!shared&&status?.ready?named((status.connected?'unlink:':'link:')+name,status.connected?'Disconnect':'Connect '+name):'')+'</article>'
  }).join('')+(syncStatus?.webhookError?'<p>Check your Strava webhook registration.</p>':'')+
- '<div class="tools">'+named('refreshCloud','Refresh now')+named('forgetCloud','Unpair device')+'</div><p>Unpairing removes this device’s key. Disconnect providers separately to stop background imports. Saved log entries stay local.</p>'+
+ '<div class="tools">'+named('refreshCloud','Refresh now')+(shared?named('logout','Sign out')+named('disconnectShared','Disconnect & delete sync data','danger')+'</div><p>Powered by Strava · Account '+esc(shared.athlete)+'. Imports run about every 30 minutes. Manual refresh is available every 15 minutes. Your planner stays on this device.</p>':named('forgetCloud','Unpair device')+'</div><p>Unpairing removes this device’s key. Disconnect providers separately to stop background imports. Saved log entries stay local.</p>')+
  '<h3>Recent recordings</h3>'+cloudRows.map((r,i)=>'<article><b>'+esc(r.sport)+'</b>'+activityLine(r)+named('cloudLog:'+i,'Choose session')+'</article>').join('')+'</div>')
 }
 async function pairSync(v){
@@ -1139,4 +1183,4 @@ window.addEventListener('online',()=>syncNow())
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()})
 
 render()
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js')
+if('serviceWorker'in navigator&&!shared)navigator.serviceWorker.register('./sw.js')

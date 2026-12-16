@@ -4,7 +4,9 @@
 
 Use this link on your phone or computer. You can start training without installing any developer tools.
 
-[Set up automatic Garmin, Suunto and Strava imports](SYNC.md)
+[Set up the shared app with individual Strava accounts](STRAVA.md) · [Single-owner watch service](SYNC.md)
+
+For a group, deploy the repository root to Cloudflare once. Share the resulting workers.dev address. Each athlete signs in with their own Strava account. The GitHub Pages link above remains a separate local planner.
 
 An installable, offline-capable climbing planner for adult recreational climbers. Open the hosted app in Safari on iPhone or Chrome on Android and choose **Add to Home Screen**. Install before creating a plan because browser and standalone storage can differ.
 
