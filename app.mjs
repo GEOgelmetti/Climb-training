@@ -1,4 +1,4 @@
-import {periods,phaseAt,grades,repeatSeries,hasWall,eligible,canHang,fingerprint,boardName,rationale,iso,date,add,gap,end,tests,focus,areas,workout,generate,conflicts} from './engine.mjs'
+import {readPlan,restorePlan,sharePlan,activitySummary,watchWorkout,readActivityFit,periods,phaseAt,grades,repeatSeries,hasWall,eligible,canHang,fingerprint,boardName,rationale,iso,date,add,gap,end,tests,focus,areas,workout,generate,conflicts} from './engine.mjs'
 const $=s=>document.querySelector(s), modal=$('dialog'),today=iso(new Date()),monday=s=>add(s,-((date(s).getDay()+6)%7))
 const fmt=(s,o={month:'short',day:'numeric'})=>date(s).toLocaleDateString('en-US',o)
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -28,7 +28,7 @@ function render(){
  const summary=`<section class="next"><div class="row"><small>Up next</small><span>${next?next.day===today?'Today':fmt(next.day,{weekday:'short',month:'short',day:'numeric'}):''}</span></div>${next?`<h2><i class="${next.type}">${icon(next.type)}</i>${esc(next.name)}</h2><div class="meta">${icon('clock')} ${next.minutes} min &nbsp; · &nbsp; ${warning(next)+rest(next)} after</div>${btn('open:'+next.id,'View session '+icon('arrow'),'link')}`:'<h2>No upcoming sessions</h2>'+btn('add','Add a session','link')}</section>`
  $('main').innerHTML=page==='Library'?libraryPage():page==='Calendar'?'<div class="hero">'+plan+summary+'</div>'+(custom()?phaseBar():'')+calendar():page==='Plan'&&custom()?'<div class="hero">'+plan+summary+'</div>'+phaseBar()+'<section class="panel"><h2>'+count+' of '+core.length+' completed</h2><p>Select a block to open its dates. Tap a day to schedule one or more sessions or tests.</p>'+named('plans','My plans')+'</section>':page==='Plan'?`<div class="hero">${plan}<section class="next"><small>Plan progress</small><h2>${count} of ${core.length} sessions</h2><progress value="${count}" max="${core.length}"></progress><p>${fmt(p.start)} – ${fmt(add(end(p),-1))} · ${p.extras} optional/week</p></section></div>
  <section class="panel"><div class="row"><h2>Assessment</h2>${btn('retest','Edit test','outline')}</div><p>${p.level} · ${esc(p.grade)} · ${gear(p).join(', ')}</p>${report(p)}${p.tests.map(t=>'<article><b>'+esc(t.name)+' · '+t.score+'/5</b><p>'+esc(t.text)+'</p></article>').join('')}<p>${rationale(p)}</p>${(data.history||[]).map(t=>'<article><small>Previous plan · '+fmt(t.date,{dateStyle:'medium'})+'</small><p>'+esc(fingerprint(t.h))+'</p><p>'+esc(t.h.repeatSetup)+'</p></article>').join('')}</section>`:
- `<section class="panel"><small>${sample?'Sample plan':'Training history'}</small><h1>Logbook</h1><p>${done.length} completed · ${done.reduce((n,s)=>n+s.minutes,0)} planned minutes</p>${done.slice().reverse().map(s=>'<article>'+fmt(s.day,{dateStyle:'medium'})+session(s)+'<p>'+esc(s.notes)+'</p></article>').join('')||'Mark a session complete to see your notes here.'}</section>`
+ `<section class="panel"><small>${sample?'Sample plan':'Training history'}</small><div class="row"><h1>Logbook</h1>${named('devices','Watch & Strava')}</div><p>${done.length} completed · ${done.reduce((n,s)=>n+s.minutes,0)} planned minutes</p>${done.slice().reverse().map(s=>'<article>'+fmt(s.day,{dateStyle:'medium'})+session(s)+activityLine(s.recording)+'<p>'+esc(s.notes)+'</p></article>').join('')||'Mark a session complete to see your notes here.'}</section>`
  $('main').insertAdjacentHTML('afterbegin','<div class="planline">'+named('plans','My plans ▾','link')+'<span>'+esc(sample?'Sample plan':labelPlan(p))+'</span>'+named('newPlan','＋ New plan','link')+'</div>')
  if(localStorage.getItem(draftKey))$('main').insertAdjacentHTML('afterbegin','<div class="row pending"><b>Assessment saved</b>'+btn('resume','Continue test','outline')+btn('discard','Discard','link')+'</div>')
  $('main').insertAdjacentHTML('beforeend','<footer>Saved only in this browser · '+btn('privacy','Privacy & installation','link')+'</footer>')
@@ -133,6 +133,8 @@ function review(s){
  editing=structuredClone(s)
  const next=data.items.find(t=>t.id!==s.id&&t.day>=s.day&&t.rest)
  show(esc(s.name),form('details',`<div class="tools">${named('run',s.done?'Review results':s.results?'Resume session':s.kind==='Test'?'Start test':'Start session','primary')+named('copy','Copy')+named('repeat','Repeat')+named('store','Save to library')}</div><p>${s.optional?'Optional · ':''}${esc(s.venue)} · ${s.minutes} min · ${fmt(s.day,{dateStyle:'medium'})}</p>
+ ${activityLine(s.recording)}${heartReport(s)}
+ <details><summary>Watch workout</summary><p>Generic FIT for compatible Garmin devices. Time targets become timed steps. Other exercises advance manually. Device displays may shorten cues. Use the instructions below for Suunto App.</p>${named('watchFile','Download workout FIT')}</details>
  <article><b>${rest(s)} recommended after</b><p>${s.rest?'Next training from '+fmt(add(s.day,s.rest+1))+'. ':'Easy recovery only. '}${next?'Currently '+Math.max(0,gap(s.day,next.day)-1)+' full days before '+esc(next.name)+'.':''}</p>${conflictText(s)}</article>
  ${s.sections||s.results?moduleDetails(s):s.blocks.map((b,i)=>'<article><b>'+(i+1)+'</b> &nbsp; '+esc(b)+'</article>').join('')}
  <p>Rest longer if needed. Stop for pain or loss of control.</p>
@@ -150,7 +152,7 @@ function edit(){
 }
 function commit(s){
  if(custom()&&!phaseAt(data.p,s.day))return toast('Select a date inside this plan.')
- if(s.optional&&(s.day<data.p.start||s.day>=end(data.p)||data.items.filter(t=>t.id!==s.id&&t.optional&&week(t.day)===week(s.day)).length>=data.p.extras)){
+ if(!custom()&&s.optional&&(s.day<data.p.start||s.day>=end(data.p)||data.items.filter(t=>t.id!==s.id&&t.optional&&week(t.day)===week(s.day)).length>=data.p.extras)){
  toast('Choose a date in the plan with a free optional slot.');return
  }
  data.items=data.items.filter(t=>t.id!==s.id);data.items.push(s)
@@ -163,6 +165,8 @@ modal.oninput=()=>{
  updateLoad()
 }
 modal.onchange=e=>{
+ if(e.target.id==='planInput')return loadPlanFile(e.target)
+ if(e.target.id==='recording')return loadRecording(e.target)
  if($('#modBuild')&&e.target.name.startsWith('unit')){
  const k=e.target.name.slice(4),unit=e.target.value
  $('#target'+k).innerHTML=intensity({unit:unit==='Reps only'?'':unit,value:unit==='French grade'?'6a':''},k)
@@ -178,6 +182,8 @@ modal.onsubmit=e=>{
  e.preventDefault()
  const v=Object.fromEntries(new FormData(e.target)),p=draft
  switch(e.target.id){
+ case 'receive':return receivePlan(v)
+ case 'activity':return logRecording(v)
  case 'modPlan':return planSave()
  case 'modBuild':return saveBuild()
  case 'modMove':return commit({...editing,day:v.day})
@@ -318,8 +324,212 @@ function landing(p){
 function phaseBar(){
  return '<div class="phases">'+periods(data.p).map(b=>named('phase:'+b.i,'<small>Block '+(b.i+1)+'</small><strong>'+esc(b.name)+'</strong><span>'+fmt(b.start)+' – '+fmt(b.finish)+'</span>',phaseAt(data.p,cursor)?.i===b.i?'current':'outline')).join('')+'</div>'
 }
+let transfer
+const plans=()=>[data,...data.archive||[]]
 function planMenu(){
- show('My plans',named('newPlan','＋ New plan','primary')+'<p>Switch plans without losing workouts or your exercise library.</p>'+[data,...data.archive||[]].map(({p,sample,items},i)=>'<article><b>'+esc(labelPlan(p))+(sample?' · Sample':'')+'</b><p>'+lineDate(p.start)+' · '+items.length+' sessions</p>'+(i?named('switch:'+(i-1),'Open plan'):'Active plan')+'</article>').join(''))
+ show('My plans','<div class="tools">'+named('newPlan','＋ New plan','primary')+named('importPlan','Import plan')+named('devices','Watch & Strava')+'</div><p>Plans are stored on this device. Your library stays available across plans.</p>'+
+ plans().map(({p,sample,items},i)=>'<article><small>'+(i?'Saved plan':'Active plan')+'</small><h3>'+esc(labelPlan(p))+(sample?' · Sample':'')+'</h3><p>'+lineDate(p.start)+' · '+items.length+' sessions</p><div class="tools">'+(i?named('switch:'+(i-1),'Open plan'):'')+named('exportPlan:'+i,'Share / export')+named('restart:'+i,'Recreate')+(!sample||items.some(s=>s.done||s.sections)?named('drop:'+i,'Delete','danger'):'')+'</div></article>').join(''))
+}
+function removePlan(i){
+ const list=plans(),library=data.library
+ list.splice(i,1)
+ const next=list.shift()||{p:demo,items:generate(demo),sample:true}
+ data={...next,library,archive:list}
+ clipboard=null;transfer=null;editing=null
+ cursor=data.sample?today:data.p.start;page='Calendar'
+ modal.close();save()
+ if(data.sample&&!list.length)moduleClick('newPlan')
+ else planMenu()
+}
+function download(file){
+ const url=URL.createObjectURL(file),a=document.createElement('a')
+ a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+function safeFileName(name){
+ return name.replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,55)||'training'
+}
+function previewPlanFile(t){
+ return '<p>'+esc(t.title)+' · '+t.sessions.length+' sessions · '+t.phases.reduce((n,b)=>n+b.days,0)+' days</p><p>'+t.phases.map(b=>esc(b.name)+' ('+b.days+' d)').join(' · ')+'</p><details><summary>Review contents</summary><div class="scroll">'+t.sessions.map(s=>'<article><b>Day '+(s.offset+1)+' · '+esc(s.name)+'</b><p>'+esc(s.venue)+'</p>'+moduleDetails(s)+'</article>').join('')+'</div></details>'
+}
+function prepareTransfer(i,share){
+ try{
+  const original=plans()[i]
+  transfer=sharePlan(original,share)
+  if(!share)return importPreview(true)
+  const file=planFile()
+  if(file.size>3000000)throw Error('Plan too large. Shorten it before sharing.')
+  const omitted=original.items.length-transfer.sessions.length
+  show('Share plan',previewPlanFile(transfer)+'<p>Includes dates, locations, exercise text and targets. Review these for personal details. Logs, completion, watch data and the assessment profile are excluded.</p>'+
+   (omitted?'<p>'+omitted+' entries outside the plan dates excluded.</p>':'')+
+   '<div class="tools">'+named('downloadPlan','Download JSON','primary')+(navigator.canShare?.({files:[file]})?named('sharePlan','Share file'):'')+'</div><p>Friends can open My plans → Import plan and choose this file.</p>')
+ }catch(err){toast(err.message)}
+}
+const planFile=()=>new File([JSON.stringify(transfer)],safeFileName(transfer.title)+'.crux.json',{type:'application/json'})
+async function shareFile(){
+ try{await navigator.share({files:[planFile()]})}catch(err){if(err.name!=='AbortError')toast('Use Download JSON and send the file manually.')}
+}
+async function loadPlanFile(input){
+ const file=input.files[0]
+ if(!file)return
+ try{
+  if(file.size>3000000)throw Error()
+  const plan=readPlan(JSON.parse(await file.text()))
+  if(input.isConnected&&modal.open){transfer=plan;importPreview(false)}
+ }catch{input.value='';toast('Select a valid Crux plan JSON file up to 3 MB.')}
+}
+function importPreview(recreate){
+ show(recreate?'Recreate plan':'Import plan',form('receive',previewPlanFile(transfer)+
+ '<p>Creates an editable custom plan with fresh sessions. The original stays in My plans.</p>'+
+ field('title','Plan name',transfer.title,'text','maxlength="70"')+
+ field('start','Start date',today,'date','min="2000-01-01" max="2099-12-31"'),recreate?'Create fresh copy':'Import as new plan'))
+}
+function receivePlan(v){
+ try{
+  const plan=restorePlan(transfer,v.start,v.title)
+  const old=data
+  const {library,archive=[],...current}=old
+  const next={...plan,library,archive:current.sample&&!current.items.some(s=>s.done||s.sections)?archive:[current,...archive]}
+  try{localStorage.setItem(key,JSON.stringify(next))}catch{return toast('Storage full. Your existing plan is unchanged.')}
+  data=next;transfer=null;page='Calendar';cursor=plan.p.start
+  modal.close();render();toast('Plan ready. Save any session to your library to reuse it.')
+ }catch{toast('Check the plan name and start date.')}
+}
+let monitor=null
+function hrTools(){
+ if(!navigator.bluetooth?.requestDevice)return '<p>Live heart rate unavailable in this browser. Import a watch recording from Logbook instead.</p>'
+ return '<div class="tools">'+named('connectHR',monitor?'Disconnect watch':'Connect heart rate')+'<span id="pulse" role="status">'+(monitor?'Listening…':'')+'</span></div><p>Enable Bluetooth heart rate broadcast on your Garmin or Suunto watch. Readings are saved locally with this session. Keep the screen open.</p>'
+}
+function disconnectHR(){
+ const state=monitor
+ monitor=null
+ if(state){
+  state.device?.removeEventListener('gattserverdisconnected',disconnectHR)
+  state.signal?.removeEventListener('characteristicvaluechanged',onPulse)
+  state.device?.gatt?.disconnect()
+ }
+ const btn=$('[data-act="mod:connectHR"]')
+ if(btn)btn.textContent='Connect heart rate'
+ if($('#pulse'))$('#pulse').textContent=''
+}
+function onPulse(event){
+ if(!monitor||monitor.signal!==event.target||!modal.open||!$('#modRun'))return
+ const raw=event.target.value
+ if(!raw?.byteLength)return
+ const wide=raw.getUint8(0)&1
+ if(raw.byteLength<(wide?3:2))return
+ const bpm=wide?raw.getUint16(1,true):raw.getUint8(1)
+ if(!bpm||bpm>254)return
+ $('#pulse').textContent=bpm+' bpm'
+ const samples=editing.pulse??=[]
+ const now=Date.now()
+ if(samples.length>=5000){disconnectHR();toast('Recording limit reached. Save this session.');return}
+ if(!samples.length||now-samples.at(-1)[0]>=5000)samples.push([now,bpm])
+}
+async function connectHR(){
+ if(monitor)return disconnectHR()
+ const current={}
+ monitor=current
+ $('#pulse').textContent='Connecting…'
+ try{
+  const device=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]})
+  if(current!==monitor)return
+  current.device=device
+  device.addEventListener('gattserverdisconnected',disconnectHR)
+  const server=await device.gatt.connect()
+  if(current!==monitor){device.gatt.disconnect();return}
+  const service=await server.getPrimaryService('heart_rate')
+  const signal=await service.getCharacteristic('heart_rate_measurement')
+  if(current!==monitor)return
+  current.signal=signal
+  signal.addEventListener('characteristicvaluechanged',onPulse)
+  await signal.startNotifications()
+  if(current!==monitor)return
+  $('[data-act="mod:connectHR"]').textContent='Disconnect watch'
+  $('#pulse').textContent='Waiting for heart rate…'
+ }catch(err){
+  if(current!==monitor)return
+  disconnectHR()
+  if(err.name!=='NotFoundError')toast('Could not connect. Check Bluetooth and heart rate broadcast, or import a recording.')
+ }
+}
+function heartReport(s){
+ if(!s.pulse?.length)return ''
+ const mean=Math.round(s.pulse.reduce((n,x)=>n+x[1],0)/s.pulse.length)
+ return '<article><b>Watch · '+mean+' bpm average</b><p>'+s.pulse.length+' heart rate readings</p>'+
+ (s.pulse.length>=2?named('tcx','Download recorded TCX')+'<p>Includes timestamps and heart rate from first to last reading, including gaps. '+linkOut('https://www.strava.com/upload/select','Upload to Strava')+'. Check privacy and avoid duplicate uploads.</p>':'')+'</article>'
+}
+function recordedTCX(){
+ const points=editing.pulse
+ const time=t=>new Date(t).toISOString()
+ const start=time(points[0][0])
+ const duration=(points.at(-1)[0]-points[0][0])/1000
+ const track=points.map(([t,bpm])=>'<Trackpoint><Time>'+time(t)+'</Time><HeartRateBpm><Value>'+bpm+'</Value></HeartRateBpm></Trackpoint>').join('')
+ const xml='<?xml version="1.0" encoding="UTF-8"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Other"><Id>'+start+'</Id><Lap StartTime="'+start+'"><TotalTimeSeconds>'+duration+'</TotalTimeSeconds><DistanceMeters>0</DistanceMeters><Calories>0</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>'+track+'</Track></Lap></Activity></Activities></TrainingCenterDatabase>'
+ download(new File([xml],safeFileName(editing.name)+'.tcx',{type:'application/xml'}))
+}
+modal.addEventListener('close',disconnectHR)
+let recording
+const linkOut=(url,label)=>'<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+label+' ↗</a>'
+function deviceMenu(){
+ show('Watch & Strava','<p>Start a session and select Connect heart rate for compatible Bluetooth watches and browsers. For file transfers, use the options below. Crux has no direct cloud account sync.</p>'+
+ '<article><h3>Import a recorded activity</h3><p>Choose an unzipped FIT, TCX or timestamped GPX file. Only the time, duration and available heart rate and calorie summaries are kept. GPS tracks stay out of your log.</p>'+
+ '<label>Recorded with<select id="provider"><option>Garmin</option><option>Suunto</option><option>Strava</option></select></label><label>Activity file<input id="recording" type="file" accept=".fit,.tcx,.gpx"></label></article>'+
+ '<article><h3>Garmin</h3><p>Export the original recording from Garmin Connect. To take a plan to a compatible watch, open a session and download its workout FIT. Model support varies.</p>'+linkOut('https://support.strava.com/en-us/articles/15401903-garmin-and-strava','Garmin → Strava setup')+'</article>'+
+ '<article><h3>Suunto</h3><p>Export a workout as FIT in Suunto App. Use the session steps in Crux to create a structured workout in Suunto App, then sync your watch.</p>'+linkOut('https://www.suunto.com/Support/faq-articles/suunto-app/how-can-i-create-structured-workouts-with-suunto-app/','Build a Suunto workout')+'<p>'+linkOut('https://support.strava.com/en-us/articles/15401781-suunto-app-and-strava','Suunto → Strava setup')+'</p></article>'+
+ '<article><h3>Strava</h3><p>'+linkOut('https://support.strava.com/en-us/articles/15401919-how-do-i-export-my-strava-data','Export an activity')+' to import here. For uploads, use the actual recording from your watch. Planned workouts contain no recorded activity.</p>'+linkOut('https://www.strava.com/upload/select','Upload recording to Strava')+'</article>')
+}
+function readTrack(bytes){
+ const content=new TextDecoder().decode(bytes)
+ if(/<!DOCTYPE|<!ENTITY/i.test(content))throw Error()
+ const doc=new DOMParser().parseFromString(content,'application/xml')
+ const get=(el,name)=>el.getElementsByTagNameNS('*',name)
+ const value=(el,name)=>get(el,name)[0]?.textContent
+ const gpx=doc.documentElement.localName==='gpx'
+ if(get(doc,'parsererror').length||(!gpx&&get(doc,'Activity').length!==1))throw Error()
+ const laps=Array.from(get(doc,'Lap'))
+ const points=get(doc,gpx?'trkpt':'Trackpoint')
+ let first=Infinity,last=-Infinity,sum=0,count=0
+ for(const pt of points){
+  const time=Date.parse(value(pt,gpx?'time':'Time'))
+  if(Number.isFinite(time)){first=Math.min(first,time);last=Math.max(last,time)}
+  const hr=Number(value(pt,gpx?'hr':'HeartRateBpm'))
+  if(hr>0&&hr<255){sum+=hr;count++}
+ }
+ const start=Number.isFinite(first)?first:Date.parse(laps[0]?.getAttribute('StartTime')||value(doc,'Id'))
+ const total=name=>laps.reduce((n,lap)=>n+Number(value(lap,name)||0),0)
+ return activitySummary(start,total('TotalTimeSeconds')||(last-first)/1000,sum/count,total('Calories'))
+}
+const activityLine=r=>r?'<p class="result">'+esc(r.provider)+' · '+lineDate(r.day)+' · '+Math.round(r.seconds/60)+' min'+(r.bpm?' · '+r.bpm+' bpm avg':'')+(r.calories?' · '+r.calories+' kcal':'')+'</p>':''
+async function loadRecording(input){
+ const file=input.files[0],provider=$('#provider').value
+ if(!file)return
+ try{
+  if(file.size>25000000||!file.name.match(/\.(fit|tcx|gpx)$/i))throw Error()
+  const bytes=new Uint8Array(await file.arrayBuffer())
+  if(!input.isConnected||!modal.open)return
+  recording={provider,...(file.name.toLowerCase().endsWith('.fit')?readActivityFit(bytes):readTrack(bytes))}
+  if(plans().some(plan=>plan.items.some(s=>s.recording?.start===recording.start)))return toast('This recording is already logged.')
+  const matches=data.items.filter(s=>s.day===recording.day&&!s.recording)
+  show('Review recording',form('activity',activityLine(recording)+'<p>'+esc(new Date(recording.start).toLocaleTimeString())+' local time. Attaching marks the selected session complete and keeps your notes.</p>'+
+   '<label>Link to session<select name="match"><option value="">New log entry</option>'+matches.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('')+'</select></label>'+
+   field('name','Name for a new entry',provider+' activity','text','maxlength="90"')+
+   field('day','Date for a new entry',recording.day,'date')+
+   '<p>If the date falls outside this plan, switch plans or correct the date first.</p>','Save to logbook'))
+ }catch{input.value='';toast('Choose a valid single activity FIT, TCX or timed GPX up to 25 MB.')}
+}
+function logRecording(v){
+ const match=data.items.find(s=>s.id===v.match)
+ const s=match?clone(match):{day:v.day,name:v.name,minutes:Math.max(1,Math.round(recording.seconds/60)),type:'climb',id:uid(),venue:recording.provider,blocks:['Recorded activity'],notes:'',rest:1}
+ if(custom()&&!phaseAt(data.p,s.day))return toast('Choose a date in this plan or switch plans.')
+ s.recording=recording;s.done=true
+ page='Logbook';commit(s)
+}
+function exportWatch(){
+ try{
+  const fit=watchWorkout(baseSession(editing))
+  download(new File([fit],safeFileName(editing.name)+'.fit',{type:'application/octet-stream'}))
+ }catch(err){toast(err.message)}
 }
 function planEditor(){
  const p=planDraft
@@ -422,7 +632,7 @@ function saveBuild(only=false){
  remember(s)
  if(only){modal.close();save();toast('Saved in your library.');return}
  const item=occurrence(s,s.day)
- if(s.original)Object.assign(item,{id:s.original.id,notes:s.original.notes,optional:s.original.optional})
+ if(s.original)Object.assign(item,{id:s.original.id,notes:s.original.notes,optional:s.original.optional,recording:s.original.recording,pulse:s.original.pulse,done:s.original.done})
  page='Calendar';commit(item)
 }
 
@@ -477,7 +687,7 @@ function previewRepeat(){
 }
 function runSession(){
  const s=editing,all=flat(baseSession(s)),e=all[runStep],r=s.results?.[runStep]||{}
- show(esc(s.name),form('modRun',
+ show(esc(s.name),form('modRun',hrTools()+
  '<small>'+esc(e.section)+' · '+(runStep+1)+' of '+all.length+'</small><progress max="'+all.length+'" value="'+(runStep+1)+'"></progress><h2>'+esc(e.name)+'</h2><p class="preserve">'+esc(e.description)+'</p><div class="target"><span>Target <b>'+esc(labelValue(e))+'</b></span><span>Recovery <b>'+esc(recoveryLabel(e))+'</b></span></div>'+
  (e.sets!=null?'<div class="pair">'+numberField('actualSets','Sets done',r.sets??e.sets)+numberField('actualReps','Reps per set',r.reps??e.reps)+'</div>':'')+
  '<label>What did you actually do?<input name="actual" value="'+esc(r.actual)+'" placeholder="Actual load, grade, time or uneven sets"></label>'+
@@ -495,6 +705,7 @@ function runSave(action){
  if(action==='next')runStep++
  if(action==='previous')runStep--
  s.done=runStep===flat(baseSession(s)).length
+ if(s.done||action==='pauseRun')disconnectHR()
  s.progress=runStep
  data.items[data.items.findIndex(t=>t.id===s.id)]=clone(s)
  save()
@@ -508,6 +719,19 @@ function moduleClick(action,a,b,c){
  if($('#details'))editing.notes=$('#details').notes.value
  switch(action){
  case 'plans':return planMenu()
+ case 'drop':{
+  const plan=plans()[i]
+  return show('Delete plan?', '<p>Delete <b>'+esc(labelPlan(plan.p))+'</b> starting '+lineDate(plan.p.start)+' and all '+plan.items.length+' sessions, including notes, results and linked activity summaries? Your saved library and other plans will stay.</p><p>This cannot be undone. Share / export saves the schedule only.</p><div class="tools">'+named('plans','Cancel')+named('removePlan:'+i,'Delete plan','primary')+'</div>')}
+ case 'removePlan':return removePlan(i)
+ case 'restart':return prepareTransfer(i,false)
+ case 'exportPlan':return prepareTransfer(i,true)
+ case 'downloadPlan':return download(planFile())
+ case 'sharePlan':return shareFile()
+ case 'importPlan':return show('Import plan','<p>Open a Crux JSON file from a friend. Review the plan before saving a new copy.</p><label>Choose plan file<input id="planInput" type="file" accept=".json,application/json"></label>')
+ case 'devices':return deviceMenu()
+ case 'connectHR':return connectHR()
+ case 'tcx':return recordedTCX()
+ case 'watchFile':return exportWatch()
  case 'newPlan':return show('Create new plan','<p>How would you like to build your training?</p><div class="planChoices">'+
  named('automatic',icon('Plan')+'<span><b>Automatic</b>Use your goals, equipment and test results to generate a schedule.</span>'+icon('arrow'))+
  named('customPlan',icon('Calendar')+'<span><b>Custom</b>Choose your blocks, exercises, sessions and progression.</span>'+icon('arrow'))+'</div>')

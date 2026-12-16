@@ -18,6 +18,23 @@ Volume rounds to whole sets or reps with a minimum of one. For example, increasi
 
 Weight and time use the initial value multiplied by (1 + percentage / 100) raised to the repeat number, rounded to two decimals. A negative percentage reduces intensity. French grades are ordinal. The adjustable default moves one grade step per five accumulated percentage points, so two +3% repeats take 6a to 6a+. This is a planning convention. Review targets yourself before training. Recovery is unchanged.
 
+## Managing and sharing plans
+
+Open **My plans** to manage the active schedule or any saved plan.
+
+- **Recreate** makes a fresh, editable custom copy on a new start date. **Delete** permanently removes the selected plan, its results and linked recordings after confirmation. The shared exercise library remains.
+- **Share / export** previews the schedule before downloading a Crux JSON file or using the device share sheet when available. It includes names, locations, dates, instructions and training targets. Check free text for personal information. Logs, assessment profiles, heart rates and results are excluded. Entries outside the plan dates are omitted.
+- **Import plan** validates the JSON and lets you choose a new title and start date. Imported plans are custom schedules. No account or upload is needed. The file is for sharing a program, not backing up your logbook.
+
+## Watches and Strava
+
+Open **Logbook → Watch & Strava**. These features work through local files and compatible Bluetooth heart rate broadcasts. Crux does not have direct cloud account sync.
+
+- Start a session and select **Connect heart rate** in a browser with Web Bluetooth support. Enable Bluetooth heart rate broadcasting on your watch. Support varies by device and browser. Keep the screen on. Use Save & pause or advance an exercise to save readings. A recording with two or more readings can be downloaded from session details as TCX. Duration spans the first and last reading, including gaps. Distance and calorie values are zero placeholders.
+- Import a single recorded activity from an unzipped FIT, TCX or timestamped GPX file up to 25 MB. Attach its summary to a matching day or save a separate entry. Crux keeps summary metrics locally and discards GPS tracks. GPX duration is elapsed time. TCX uses lap duration where available.
+- **Watch workout** in session details exports a generic Garmin FIT workout for compatible devices. Timed reps become timed steps. Other sets advance manually with details in the step notes. The exporter limits files to 50 steps. Support for generic workouts and notes varies. For Suunto, [create a structured workout in Suunto App](https://www.suunto.com/Support/faq-articles/suunto-app/how-can-i-create-structured-workouts-with-suunto-app/) from the displayed steps.
+- Upload actual recordings at [Strava file upload](https://www.strava.com/upload/select) or set up [Garmin to Strava](https://support.strava.com/en-us/articles/15401903-garmin-and-strava) or [Suunto to Strava](https://support.strava.com/en-us/articles/15401781-suunto-app-and-strava) using those services. Avoid duplicate uploads.
+
 ## Assessment-based plans
 
 Choose **+ New plan → Automatic** and select your goal, experience, grade, wall access and equipment. For a hangboard assessment select **Hangboard / fingerboard** and confirm readiness if applicable. Choose **Save test for later** between tests and **Continue test** to resume. Use recent results or test when fresh. Pick 1–12 calendar months, 1–5 training days and up to 3 optional sessions per week, with seven days total. Preview before replacing a schedule. Completed sessions stay in the logbook.

@@ -113,3 +113,32 @@ test('volume rounds from baseline, preserves rest, and never drops below one',()
  assert.deepEqual(counts(50),[5,7,10])
  assert.deepEqual(counts(-50),[2,1,1])
 })
+
+import {sharePlan,readPlan,restorePlan,readActivityFit,watchWorkout} from './engine.mjs'
+test('shared plans keep prescription and discard personal data',()=>{
+ const p={start:'2027-01-05',phases:[{name:'Volume',days:7}],length:7,title:'Cycle',fingers:{mass:70,note:'secret'}}
+ const item={day:p.start,name:'A',kind:'Test',minutes:60,rest:1,venue:'Gym',sections:sampleSet.sections,done:true,notes:'secret',recording:{provider:'secret'},results:[{comment:'secret'}]}
+ const normalized=structuredClone(item)
+ for(const b of normalized.sections)for(const e of b.exercises)Object.assign(e,{name:'Exercise',description:'Hold',sets:2,reps:5})
+ const file=sharePlan({p,items:[normalized]})
+ assert.ok(!JSON.stringify(file).includes('secret'))
+ const fresh=restorePlan(file,'2027-03-01','New')
+ assert.equal(fresh.items[0].day,'2027-03-01')
+ assert.equal(fresh.items[0].kind,'Test')
+ assert.equal(fresh.items[0].sections[1].exercises[0].sets,2)
+ assert.equal(fresh.items[0].done,false)
+ assert.throws(()=>readPlan({...file,version:2}))
+ assert.throws(()=>readPlan({...file,sessions:[{...file.sessions[0],offset:7}]}))
+ assert.throws(()=>readPlan({...file,start:'2027-02-31'}))
+})
+test('Garmin SDK recording summary, corruption and workout rejection',()=>{
+ const bytes=Buffer.from('0e20e752410000002e464954099640000000000500010001028402028403048c0404860004ff0001000c00000000d8c1424100001200040204860804860b02841001020100d8c14280ee36002c0170db84','hex')
+ const summary=readActivityFit(bytes)
+ assert.equal(summary.seconds,3600)
+ assert.equal(summary.bpm,112)
+ assert.equal(summary.calories,300)
+ bytes[37]^=2
+ assert.throws(()=>readActivityFit(bytes))
+ const workout=watchWorkout({name:'Power',sections:sampleSet.sections})
+ assert.throws(()=>readActivityFit(workout))
+})

@@ -216,3 +216,148 @@ export function repeatSeries(source,until,interval,change,selected,step=5,metric
   return copy
  })
 }
+
+// Rebuild incoming plans from a small allowlist. Never merge a file into local state.
+export function readPlan(raw){
+ const check=ok=>{if(!ok)throw Error('Invalid Crux plan. Check the file format, dates and exercise targets.')}
+ const str=(s,max=150,empty=false)=>{check(typeof s==='string'&&s.length<=max&&(empty||s.trim()));return s}
+ const num=(v,min,max,whole=true)=>{check(Number.isFinite(v)&&v>=min&&v<=max&&(!whole||Number.isInteger(v)));return v}
+ const list=(a,max,empty=false)=>{check(Array.isArray(a)&&a.length<=max&&(empty||a.length));return a}
+ check(raw?.format==='crux-plan'&&raw.version===1)
+ const start=str(raw.start,10)
+ check(/^20\d\d-\d\d-\d\d$/.test(start)&&iso(date(start))===start)
+ const phases=list(raw.phases,1095).map(b=>({name:str(b.name,55),days:num(b.days,1,1095)}))
+ const length=num(phases.reduce((n,b)=>n+b.days,0),1,1095)
+ const exercise=e=>{
+  const unit=e.unit
+  check(['','Weight','Time','French grade'].includes(unit))
+  if(unit==='French grade')check(grades.includes(e.value))
+  const value=unit==='French grade'?e.value:unit?num(e.value,0,1000000,false):''
+  return {name:str(e.name,100),description:str(e.description,16000,true),unit,value,sets:num(e.sets,1,9999),reps:num(e.reps,1,9999),repRest:num(e.repRest,0,86400),recovery:num(e.recovery,0,86400)}
+ }
+ const sessions=list(raw.sessions,2000,true).map(s=>{
+  check(['Session','Test'].includes(s.kind))
+  return {offset:num(s.offset,0,length-1),name:str(s.name,90),kind:s.kind,minutes:num(s.minutes,1,1440),rest:num(s.rest,0,30),venue:str(s.venue,300),optional:s.optional===true,
+   sections:list(s.sections,100).map(b=>({name:str(b.name,75),exercises:list(b.exercises,300).map(exercise)}))}
+ })
+ return {format:'crux-plan',version:1,title:str(raw.title,70),start,phases,sessions}
+}
+export function sharePlan({p,items},sharing=true){
+ const custom=!!p.phases
+ const length=custom?p.length:gap(p.start,end(p))
+ const sessions=items.filter(s=>gap(p.start,s.day)>=0&&gap(p.start,s.day)<length).map(s=>{
+  const sections=s.sections||[{name:'Main',exercises:s.blocks.map((description,i)=>({name:'Step '+(i+1),description,unit:'',value:'',recovery:0}))}]
+  return {...s,offset:gap(p.start,s.day),kind:s.kind||'Session',sections:sections.map(b=>({name:b.name,exercises:b.exercises.map(e=>{
+   let description=e.description
+   if(sharing){
+    if(description.startsWith('Hangboard ·')&&description.includes('Test reference only'))description='Use your own comfortable grip, edge and assistance. Stop before form fades.'
+    if(description.startsWith('Use the repeater test setup or easier'))description='Use your own tested assistance or easier.'
+    if(p.fingers?.repeatSetup)description=description.replaceAll(p.fingers.repeatSetup,'your own assistance')
+    if(p.grade)description=description.replaceAll('comfortable grade ('+p.grade+')','comfortable grade')
+   }
+   return {...e,description,sets:e.sets??1,reps:e.reps??1,repRest:e.repRest??0,recovery:e.recovery??0}
+  })}))}
+ })
+ return readPlan({format:'crux-plan',version:1,title:p.title||p.goal,start:p.start,phases:p.phases||[{name:p.goal,days:length}],sessions})
+}
+export function restorePlan(file,start,title){
+ const clean=readPlan({...file,start,title})
+ const length=clean.phases.reduce((n,b)=>n+b.days,0)
+ const p={title:clean.title,start:clean.start,length,phases:clean.phases}
+ const items=clean.sessions.map(({offset,...s})=>({...s,day:add(start,offset),id:crypto.randomUUID(),type:s.kind==='Test'?'test':'custom',done:false,notes:''}))
+ return {p,items}
+}
+
+const fitEpoch=Date.UTC(1989,11,31)
+function fitCRC(bytes){
+ let crc=0
+ for(const value of bytes){
+  crc^=value
+  for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xa001:0)
+ }
+ return crc
+}
+export function activitySummary(time,seconds,bpm,calories){
+ const d=new Date(time)
+ if(!Number.isFinite(d.getTime())||d.getFullYear()<1990||d.getFullYear()>2100||!(seconds>=1&&seconds<=604800))throw Error('Missing activity start or duration.')
+ return {day:iso(d),start:d.toISOString(),seconds:Math.round(seconds),bpm:bpm>0&&bpm<255?Math.round(bpm):null,calories:calories>0&&calories<65535?Math.round(calories):null}
+}
+export function readActivityFit(bytes){
+ const fail=()=>{throw Error('Choose a complete FIT activity recording, not a workout or route.')}
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
+ const header=bytes[0]
+ if(bytes.length<14||![12,14].includes(header)||String.fromCharCode(...bytes.slice(8,12))!=='.FIT')fail()
+ const end=header+view.getUint32(4,true)
+ if(end+2!==bytes.length||fitCRC(bytes)!==0)fail()
+ const defs=[]
+ let pos=header,activity=false,result
+ const byte=()=>{if(pos>=end)fail();return bytes[pos++]}
+ while(pos<end){
+  const tag=byte(),compressed=tag&128,id=compressed?(tag>>5)&3:tag&15
+  if(!compressed&&(tag&64)){
+   byte()
+   const little=byte()===0
+   const message=view.getUint16(pos,little);pos+=2
+   const fields=[]
+   for(let n=byte();n;n--)fields.push([byte(),byte(),byte()])
+   if(tag&32)for(let n=byte();n;n--){byte();fields.push([-1,byte(),byte()])}
+   defs[id]={little,message,fields}
+   continue
+  }
+  const def=defs[id]
+  if(!def)fail()
+  const values={}
+  for(const [field,size] of def.fields){
+   if(compressed&&field===253)continue
+   if(pos+size>end)fail()
+   if(def.message===0||def.message===18){
+    const value=size===1?bytes[pos]:size===2?view.getUint16(pos,def.little):size===4?view.getUint32(pos,def.little):null
+    if(value!==null&&value!==2**(8*size)-1)values[field]=value
+   }
+   pos+=size
+  }
+  if(def.message===0)activity=values[0]===4
+  if(def.message===18){
+   if(result)throw Error('Select a recording with one sport session.')
+   result=activitySummary(fitEpoch+values[2]*1000,(values[8]||values[7])/1000,values[16],values[11])
+  }
+ }
+ if(!activity||!result)fail()
+ return result
+}
+export function watchWorkout(s){
+ const steps=[]
+ const push=(name,notes,seconds=0,rest=false)=>{
+  if(steps.length>=50)throw Error('More than 50 watch steps. Split this session into smaller workouts.')
+  steps.push({name,notes,seconds,rest})
+ }
+ for(const b of s.sections)for(const e of b.exercises){
+  const sets=e.sets||1,reps=e.reps||1
+  const individual=e.unit==='Time'
+  for(let i=1;i<=sets;i++){
+   for(let j=1;j<=(individual?reps:1);j++){
+    const goal=e.unit==='Weight'?e.value+' kg':e.unit==='French grade'?e.value:''
+    const count=individual?j+'/'+reps:reps+' reps'+(e.repRest?' with '+e.repRest+'s rest per rep':'')
+    push(e.name,b.name+' · Set '+i+'/'+sets+' · '+count+' '+goal+' '+e.description,e.unit==='Time'?e.value:0)
+    if(individual&&j<reps&&e.repRest)push('Rest','Between reps',e.repRest,true)
+   }
+   if(e.recovery)push('Recover','Recovery',e.recovery,true)
+  }
+ }
+ if(!steps.length)throw Error('Add exercises first.')
+ const body=[],u16=n=>[n&255,n>>>8&255],u32=n=>[...u16(n),...u16(n>>>16)]
+ const textField=(v,n)=>{
+  const buf=new Uint8Array(n)
+  new TextEncoder().encodeInto(String(v),buf.subarray(0,n-1))
+  return [...buf]
+ }
+ const define=(id,num,fields)=>body.push(64|id,0,0,...u16(num),fields.length,...fields.flat())
+ define(0,0,[[0,1,0],[1,2,132],[2,2,132],[3,4,140],[4,4,134]])
+ body.push(0,5,...u16(255),...u16(1),...u32(crypto.getRandomValues(new Uint32Array(1))[0]||1),...u32(Math.floor((Date.now()-fitEpoch)/1000)))
+ define(1,26,[[4,1,0],[6,2,132],[8,32,7],[11,1,0]])
+ body.push(1,0,...u16(steps.length),...textField(s.name,32),0)
+ define(2,27,[[254,2,132],[0,32,7],[1,1,0],[2,4,134],[3,1,0],[4,4,134],[7,1,0],[8,128,7]])
+ steps.forEach((t,i)=>body.push(2,...u16(i),...textField(t.name,32),t.seconds?0:5,...u32(Math.round(t.seconds*1000)),2,...u32(0),t.rest?1:0,...textField(t.notes,128)))
+ const header=[14,16,...u16(2100),...u32(body.length),46,70,73,84]
+ return new Uint8Array([...header,...u16(fitCRC(header)),...body,...u16(fitCRC(body))])
+}
